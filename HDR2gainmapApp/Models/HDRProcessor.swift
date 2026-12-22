@@ -807,8 +807,9 @@ class HDRProcessor {
                                                              baseProps: [String: Any],
                                                              subsampleFactor: Int, quality: Double,
                                                              appleNativeMatch: Bool = false) -> Data? {
-        guard let gm = computeMonoGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor) else { return nil }
-        guard let meta = isoGainMapMetadata(channels: 1, gainMapMaxStops: gm.gainMapMaxStops) else { return nil }
+        guard let gm = computeMonoGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor,
+                                          appleCompatibleGamma: appleNativeMatch) else { return nil }
+        guard let meta = isoGainMapMetadata(channels: 1, gainMapMaxStops: gm.gainMapMaxStops, gamma: gm.gamma) else { return nil }
         if Task.isCancelled { return nil }   // callers report this as a CancellationError
         guard let baseCG = encode_ctx.createCGImage(sdrBase, from: sdrBase.extent,
                                                     format: appleNativeMatch ? .RGBX8 : .RGB10, colorSpace: p3_cs) else { return nil }
@@ -857,13 +858,15 @@ class HDRProcessor {
 
     /// Apple's own gain map (`HDRGainMap`), re-encoded from our luma one. Its decoder computes
     /// `HDR = SDR · (1 + (H − 1) · linear(v))` with the sRGB curve (measured on macOS 15; Rec. 709 is
-    /// 0.15 stops off), while ours stores `v = stops / gainMapMaxStops`.
+    /// 0.15 stops off), while ours stores `v = (stops / gainMapMaxStops) ^ gamma`. ImageIO on macOS 26 drops
+    /// this copy and lets both gain maps share the ISO one, like the iPhone: hence `appleCompatibleGamma`.
     nonisolated private func appleGainMapAuxiliaryInfo(
-        gainMap gm: (data: Data, width: Int, height: Int, gainMapMaxStops: Float), description: [String: Any]
+        gainMap gm: (data: Data, width: Int, height: Int, gainMapMaxStops: Float, gamma: Float),
+        description: [String: Any]
     ) -> [CFString: Any]? {
         let headroom = exp2(Double(gm.gainMapMaxStops))
         let lut = (0..<256).map { i -> UInt8 in
-            let gain = exp2(Double(i) / 255 * Double(gm.gainMapMaxStops))
+            let gain = exp2(pow(Double(i) / 255, 1 / Double(gm.gamma)) * Double(gm.gainMapMaxStops))
             let linear = min(max((gain - 1) / (headroom - 1), 0), 1)
             let encoded = linear <= 0.0031308 ? 12.92 * linear : 1.055 * pow(linear, 1 / 2.4) - 0.055
             return UInt8((encoded * 255).rounded())
@@ -886,6 +889,15 @@ class HDRProcessor {
         ]
     }
 
+    /// The ISO gain-map gamma that lets one payload serve both formats: with it, the ISO decoding
+    /// `stops · v^(1/gamma)` stays close to Apple's `log2(1 + (H − 1) · linear(v))` (they meet at v = 0.5;
+    /// rms ≤ 0.09 stops, against ≈ 0.2 with gamma 1). iPhone photos use a gamma below 1 too.
+    nonisolated private static func appleCompatibleGamma(stops: Float) -> Float {
+        let g = Double(stops)
+        let appleMidpoint = log2(1 + (exp2(g) - 1) * 0.21404114)   // 0.214… = sRGB-decoded 0.5
+        return Float(log(0.5) / log(appleMidpoint / g))
+    }
+
     /// The Apple MakerNote tags 33 & 48 that encode a headroom of `stops` (≤ 3): the inverse of Apple's
     /// documented formula, on its `tag33 ≥ 1` branches.
     nonisolated private static func makerAppleHeadroomTags(stops: Float) -> [String: Any] {
@@ -898,7 +910,7 @@ class HDRProcessor {
     /// gain map's size. (A smaller proxy misses rare highlights, which shape the top of the curve.) nil if
     /// ImageIO gives none.
     nonisolated private func toneCurveColorSpace(
-        baseCG: CGImage, gainMap gm: (data: Data, width: Int, height: Int, gainMapMaxStops: Float),
+        baseCG: CGImage, gainMap gm: (data: Data, width: Int, height: Int, gainMapMaxStops: Float, gamma: Float),
         metadata: CGImageMetadata
     ) -> CGColorSpace? {
         let w = gm.width, h = gm.height
@@ -936,8 +948,11 @@ class HDRProcessor {
     /// `1/factor` resolution. Returns the `L008` payload (1 byte/px), its dimensions, and the gain
     /// map max in stops. Luma uses Display-P3/D65 weights; per-pixel ratio mirrors `computeRGBGainMap`:
     /// `clamp(log2((Yhdr+k)/(min(Ysdr,1)+k)) / gmax, 0, 1)` with `k = 1e-5` and the same `gmax`.
-    nonisolated private func computeMonoGainMap(hdr: CIImage, sdr: CIImage, factor: Int)
-        -> (data: Data, width: Int, height: Int, gainMapMaxStops: Float)? {
+    /// With `appleCompatibleGamma` that value is then raised to `gamma` (see `appleCompatibleGamma(stops:)`),
+    /// which must go into the metadata; otherwise `gamma` is 1.
+    nonisolated private func computeMonoGainMap(hdr: CIImage, sdr: CIImage, factor: Int,
+                                                appleCompatibleGamma: Bool = false)
+        -> (data: Data, width: Int, height: Int, gainMapMaxStops: Float, gamma: Float)? {
         let f = max(1, factor)
         let baseExtent = sdr.extent
         // Even dimensions (same rationale as computeRGBGainMap: ImageIO chroma alignment).
@@ -970,6 +985,7 @@ class HDRProcessor {
         }
         let gmaxStops = min(log2(picHeadroom), Constants.maxGainMapStops)
         guard gmaxStops > 0, gmaxStops.isFinite else { return nil }
+        let gamma = appleCompatibleGamma ? Self.appleCompatibleGamma(stops: gmaxStops) : 1
 
         let k: Float = 0.00001
         var gray = [UInt8](repeating: 0, count: w * h)
@@ -979,21 +995,24 @@ class HDRProcessor {
             let s = min(max(luma(sdrBuf, i), 0), 1)
             var r = log2((hv + k) / (s + k)) / gmaxStops
             if !r.isFinite { r = 0 }
-            gray[p] = UInt8((min(max(r, 0), 1) * 255).rounded())
+            r = min(max(r, 0), 1)
+            if gamma != 1 { r = pow(r, gamma) }
+            gray[p] = UInt8((r * 255).rounded())
         }
-        return (Data(gray), w, h, gmaxStops)
+        return (Data(gray), w, h, gmaxStops, gamma)
     }
 
     /// Build the ISO 21496-1 HDRToneMap gain map metadata (XMP → CGImageMetadata) with `channels`
     /// entries in the ChannelMetadata sequence (3 for RGB, 1 for mono). `gainMapMaxStops` is the
-    /// per-channel GainMapMax and the AlternateHeadroom, both in stops (log2).
-    nonisolated private func isoGainMapMetadata(channels: Int, gainMapMaxStops: Float) -> CGImageMetadata? {
+    /// per-channel GainMapMax and the AlternateHeadroom, both in stops (log2); `gamma` is the exponent the
+    /// payload was encoded with.
+    nonisolated private func isoGainMapMetadata(channels: Int, gainMapMaxStops: Float, gamma: Float = 1) -> CGImageMetadata? {
         let gmax = String(format: "%.6f", gainMapMaxStops)
         let li = [
             "               <rdf:li rdf:parseType=\"Resource\">",
             "                  <HDRToneMap:GainMapMin>0.000000</HDRToneMap:GainMapMin>",
             "                  <HDRToneMap:GainMapMax>\(gmax)</HDRToneMap:GainMapMax>",
-            "                  <HDRToneMap:Gamma>1.000000</HDRToneMap:Gamma>",
+            "                  <HDRToneMap:Gamma>\(String(format: "%.6f", gamma))</HDRToneMap:Gamma>",
             "                  <HDRToneMap:BaseOffset>0.000010</HDRToneMap:BaseOffset>",
             "                  <HDRToneMap:AlternateOffset>0.000010</HDRToneMap:AlternateOffset>",
             "               </rdf:li>",
