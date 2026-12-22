@@ -719,8 +719,8 @@ class HDRProcessor {
 
     /// Compute a per-channel (RGB) gain map from the HDR source and tone-mapped SDR base at
     /// `1/factor` resolution. Returns the ARGB8 payload bytes (A=255), its dimensions, and the gain
-    /// map max in stops (`log2(peak)`). Per-channel ratio: `clamp(log2((hdr+k)/(min(sdr,1)+k)) /
-    /// log2(peak), 0, 1)` with `k = 1e-5` (the validated prototype's formula).
+    /// map max in stops (`gmax = min(log2(peak), Constants.maxGainMapStops)`). Per-channel ratio:
+    /// `clamp(log2((hdr+k)/(min(sdr,1)+k)) / gmax, 0, 1)` with `k = 1e-5`.
     nonisolated private func computeRGBGainMap(hdr: CIImage, sdr: CIImage, factor: Int)
         -> (data: Data, width: Int, height: Int, gainMapMaxStops: Float)? {
         let f = max(1, factor)
@@ -750,7 +750,7 @@ class HDRProcessor {
         for i in stride(from: 0, to: w * h * 4, by: 4) {
             picHeadroom = max(picHeadroom, hdrBuf[i], hdrBuf[i + 1], hdrBuf[i + 2])
         }
-        let gmaxStops = log2(picHeadroom)
+        let gmaxStops = min(log2(picHeadroom), Constants.maxGainMapStops)
         guard gmaxStops > 0, gmaxStops.isFinite else { return nil }
 
         let k: Float = 0.00001
@@ -814,7 +814,7 @@ class HDRProcessor {
     /// Compute a luma (monochrome) gain map from the HDR source and tone-mapped SDR base at
     /// `1/factor` resolution. Returns the `L008` payload (1 byte/px), its dimensions, and the gain
     /// map max in stops. Luma uses Display-P3/D65 weights; per-pixel ratio mirrors `computeRGBGainMap`:
-    /// `clamp(log2((Yhdr+k)/(min(Ysdr,1)+k)) / log2(peak), 0, 1)` with `k = 1e-5`.
+    /// `clamp(log2((Yhdr+k)/(min(Ysdr,1)+k)) / gmax, 0, 1)` with `k = 1e-5` and the same `gmax`.
     nonisolated private func computeMonoGainMap(hdr: CIImage, sdr: CIImage, factor: Int)
         -> (data: Data, width: Int, height: Int, gainMapMaxStops: Float)? {
         let f = max(1, factor)
@@ -847,7 +847,7 @@ class HDRProcessor {
         for p in 0..<(w * h) {
             picHeadroom = max(picHeadroom, luma(hdrBuf, p * 4))
         }
-        let gmaxStops = log2(picHeadroom)
+        let gmaxStops = min(log2(picHeadroom), Constants.maxGainMapStops)
         guard gmaxStops > 0, gmaxStops.isFinite else { return nil }
 
         let k: Float = 0.00001
