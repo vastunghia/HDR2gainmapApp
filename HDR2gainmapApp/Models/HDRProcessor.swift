@@ -194,8 +194,8 @@ class HDRProcessor {
         // gets evicted). The SDR/HDR-input views don't depend on either. The error view also depends
         // on its metric.
         if p.mode == .gainMap || p.mode == .finalOutput || p.mode == .reconstructionError {
-            k += "|rgb=\(UserDefaults.standard.bool(forKey: "gainMapRGB"))"
-            k += "|gmsub=\(UserDefaults.standard.integer(forKey: "gainMapSubsampleFactor"))"
+            let o = ExportOptions.fromUserDefaults()
+            k += "|rgb=\(o.rgbGainMap)|gmsub=\(o.gainMapSubsampleFactor)|apple=\(o.appleNativeMatch)"
         }
         if p.mode == .reconstructionError {
             k += "|err=\(ReconstructionErrorMetric.current.rawValue)"
@@ -583,18 +583,29 @@ class HDRProcessor {
         let gainMapSubsampleFactor: Int
         /// HEIC lossy-compression quality.
         let quality: Double
+        /// Reproduce the structure of the iPhone's own HDR photos (see `encodeMonoManualGainMapHEICData`).
+        /// Forces a luma gain map at half resolution, whatever the other two options ask for.
+        let appleNativeMatch: Bool
 
         static let defaultQuality = 0.95
 
-        /// The current preferences (`gainMapRGB`, `gainMapSubsampleFactor`, `heicExportQuality`), with
-        /// the fallbacks the engine has always used.
+        init(rgbGainMap: Bool, gainMapSubsampleFactor: Int, quality: Double, appleNativeMatch: Bool = false) {
+            self.rgbGainMap = rgbGainMap && !appleNativeMatch
+            self.gainMapSubsampleFactor = appleNativeMatch ? 2 : gainMapSubsampleFactor
+            self.quality = quality
+            self.appleNativeMatch = appleNativeMatch
+        }
+
+        /// The current preferences (`gainMapRGB`, `gainMapSubsampleFactor`, `heicExportQuality`,
+        /// `appleNativeMatch`), with the fallbacks the engine has always used.
         static func fromUserDefaults(_ defaults: UserDefaults = .standard) -> ExportOptions {
             let storedFactor = defaults.integer(forKey: "gainMapSubsampleFactor")
             let storedQuality = defaults.double(forKey: "heicExportQuality")
             return ExportOptions(
                 rgbGainMap: defaults.bool(forKey: "gainMapRGB"),
                 gainMapSubsampleFactor: storedFactor > 0 ? storedFactor : 1,
-                quality: storedQuality > 0 ? storedQuality : defaultQuality
+                quality: storedQuality > 0 ? storedQuality : defaultQuality,
+                appleNativeMatch: defaults.bool(forKey: "appleNativeMatch")
             )
         }
     }
@@ -636,11 +647,19 @@ class HDRProcessor {
 
         // Both kinds are computed by us and assembled as an ISO 21496-1 gain map (Core Image emits only
         // a luma gain map on macOS 15, RGB only on macOS 26+). The SDR base is the same for both.
+        return try encodeGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: props,
+                                         options: options, quality: options.quality)
+    }
+
+    /// The one entry point to the encoders, shared by the export and the `.finalOutput` preview.
+    nonisolated private func encodeGainMapHEICData(hdr: CIImage, sdrBase: CIImage, baseProps: [String: Any],
+                                                   options: ExportOptions, quality: Double) throws -> Data {
         let data = options.rgbGainMap
-            ? encodeRGBGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: props,
-                                       subsampleFactor: options.gainMapSubsampleFactor, quality: options.quality)
-            : encodeMonoManualGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: props,
-                                              subsampleFactor: options.gainMapSubsampleFactor, quality: options.quality)
+            ? encodeRGBGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: baseProps,
+                                       subsampleFactor: options.gainMapSubsampleFactor, quality: quality)
+            : encodeMonoManualGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: baseProps,
+                                              subsampleFactor: options.gainMapSubsampleFactor, quality: quality,
+                                              appleNativeMatch: options.appleNativeMatch)
         guard let data else {
             try Task.checkCancellation()   // nil because the export was cancelled mid-encode
             throw ProcessingError.gainMapGenerationFailed
@@ -777,31 +796,48 @@ class HDRProcessor {
     /// Encode the SDR base + a single-channel (luma) ISO 21496-1 gain map into an in-memory HEIC
     /// `Data`. Mirrors `encodeRGBGainMapHEICData` but emits an `L008` (8-bit, 1-channel) aux, tagged by
     /// us (`gainmap_cs`, ITUR_2100_PQ — see there) instead of letting Core Image pick, with 1-channel
-    /// `ChannelMetadata`. The DEFAULT monochrome path in GUI and CLI; the Core Image one is opt-in.
+    /// `ChannelMetadata`.
+    ///
+    /// `appleNativeMatch` adds what the iPhone's own HDR photos carry: an 8-bit SDR base, the tone-curve
+    /// ICC profile on the ISO gain map, Apple's own gain map next to it, and the MakerNote headroom tags
+    /// 33 & 48. Readers that know ISO 21496-1 (macOS 15, iOS 26: tested) ignore the Apple gain map, so the
+    /// picture looks the same. What ImageIO does not let us match: it stores the gain map twice (the
+    /// iPhone shares one copy), adds a `clli` box, and picks its own tiling and HEVC profile.
     nonisolated private func encodeMonoManualGainMapHEICData(hdr: CIImage, sdrBase: CIImage,
                                                              baseProps: [String: Any],
-                                                             subsampleFactor: Int, quality: Double) -> Data? {
+                                                             subsampleFactor: Int, quality: Double,
+                                                             appleNativeMatch: Bool = false) -> Data? {
         guard let gm = computeMonoGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor) else { return nil }
         guard let meta = isoGainMapMetadata(channels: 1, gainMapMaxStops: gm.gainMapMaxStops) else { return nil }
         if Task.isCancelled { return nil }   // callers report this as a CancellationError
         guard let baseCG = encode_ctx.createCGImage(sdrBase, from: sdrBase.extent,
-                                                    format: .RGB10, colorSpace: p3_cs) else { return nil }
+                                                    format: appleNativeMatch ? .RGBX8 : .RGB10, colorSpace: p3_cs) else { return nil }
         if Task.isCancelled { return nil }
 
         let desc: [String: Any] = [
             "PixelFormat": Int(kCVPixelFormatType_OneComponent8),   // 'L008' = 8-bit single-channel luma
             "Width": gm.width, "Height": gm.height, "BytesPerRow": gm.width,
         ]
+        // The profile only refines what ImageIO derives anyway; without it the PQ tag is just as valid.
+        let auxColorSpace = appleNativeMatch
+            ? toneCurveColorSpace(baseCG: baseCG, gainMap: gm, metadata: meta) ?? gainmap_cs
+            : gainmap_cs   // ← PQ, so iOS keeps the gain map (see gainmap_cs)
         let aux: [CFString: Any] = [
             kCGImageAuxiliaryDataInfoData: gm.data,
             kCGImageAuxiliaryDataInfoDataDescription: desc,
             kCGImageAuxiliaryDataInfoMetadata: meta,
-            kCGImageAuxiliaryDataInfoColorSpace: gainmap_cs,       // ← PQ, so iOS keeps the gain map (see gainmap_cs)
+            kCGImageAuxiliaryDataInfoColorSpace: auxColorSpace,
         ]
 
         var imgProps = baseProps
         imgProps[kCGImageDestinationLossyCompressionQuality as String] = quality
         imgProps[kCGImageDestinationEmbedThumbnail as String] = true   // small HEVC `thmb` item, like native iPhone files
+
+        if appleNativeMatch {
+            var makerApple = imgProps[kCGImagePropertyMakerAppleDictionary as String] as? [String: Any] ?? [:]
+            makerApple.merge(Self.makerAppleHeadroomTags(stops: gm.gainMapMaxStops)) { $1 }
+            imgProps[kCGImagePropertyMakerAppleDictionary as String] = makerApple
+        }
 
         let buffer = NSMutableData()
         guard let dst = CGImageDestinationCreateWithData(buffer as CFMutableData, "public.heic" as CFString, 1, nil) else {
@@ -809,8 +845,91 @@ class HDRProcessor {
         }
         CGImageDestinationAddImage(dst, baseCG, imgProps as CFDictionary)
         CGImageDestinationAddAuxiliaryDataInfo(dst, kCGImageAuxiliaryDataTypeISOGainMap, aux as CFDictionary)
+        if appleNativeMatch {
+            guard let apple = appleGainMapAuxiliaryInfo(gainMap: gm, description: desc) else { return nil }
+            CGImageDestinationAddAuxiliaryDataInfo(dst, kCGImageAuxiliaryDataTypeHDRGainMap, apple as CFDictionary)
+        }
         guard CGImageDestinationFinalize(dst) else { return nil }
         return buffer as Data
+    }
+
+    // MARK: Apple-native match (`ExportOptions.appleNativeMatch`)
+
+    /// Apple's own gain map (`HDRGainMap`), re-encoded from our luma one. Its decoder computes
+    /// `HDR = SDR · (1 + (H − 1) · linear(v))` with the sRGB curve (measured on macOS 15; Rec. 709 is
+    /// 0.15 stops off), while ours stores `v = stops / gainMapMaxStops`.
+    nonisolated private func appleGainMapAuxiliaryInfo(
+        gainMap gm: (data: Data, width: Int, height: Int, gainMapMaxStops: Float), description: [String: Any]
+    ) -> [CFString: Any]? {
+        let headroom = exp2(Double(gm.gainMapMaxStops))
+        let lut = (0..<256).map { i -> UInt8 in
+            let gain = exp2(Double(i) / 255 * Double(gm.gainMapMaxStops))
+            let linear = min(max((gain - 1) / (headroom - 1), 0), 1)
+            let encoded = linear <= 0.0031308 ? 12.92 * linear : 1.055 * pow(linear, 1 / 2.4) - 0.055
+            return UInt8((encoded * 255).rounded())
+        }
+        let xmp = [
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\" x:xmptk=\"XMP Core 6.0.0\">",
+            "   <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">",
+            "      <rdf:Description rdf:about=\"\" xmlns:HDRGainMap=\"http://ns.apple.com/HDRGainMap/1.0/\">",
+            "         <HDRGainMap:HDRGainMapVersion>131072</HDRGainMap:HDRGainMapVersion>",
+            "         <HDRGainMap:HDRGainMapHeadroom>\(String(format: "%.6f", headroom))</HDRGainMap:HDRGainMapHeadroom>",
+            "      </rdf:Description>",
+            "   </rdf:RDF>",
+            "</x:xmpmeta>",
+        ].joined(separator: "\n")
+        guard let metadata = CGImageMetadataCreateFromXMPData(Data(xmp.utf8) as CFData) else { return nil }
+        return [
+            kCGImageAuxiliaryDataInfoData: Data(gm.data.map { lut[Int($0)] }),
+            kCGImageAuxiliaryDataInfoDataDescription: description,
+            kCGImageAuxiliaryDataInfoMetadata: metadata,
+        ]
+    }
+
+    /// The Apple MakerNote tags 33 & 48 that encode a headroom of `stops` (≤ 3): the inverse of Apple's
+    /// documented formula, on its `tag33 ≥ 1` branches.
+    nonisolated private static func makerAppleHeadroomTags(stops: Float) -> [String: Any] {
+        let tag48 = stops >= 2.3 ? (3.0 - stops) / 70.0 : (2.303 - stops) / 0.303
+        return ["33": 1.0, "48": Double(max(0, tag48))]
+    }
+
+    /// The HDR color space (ICC with an `hdgm` tone curve, like the one iPhone photos carry) that ImageIO
+    /// derives from this very image, read back from a proxy of the file: same gain map, base reduced to the
+    /// gain map's size. (A smaller proxy misses rare highlights, which shape the top of the curve.) nil if
+    /// ImageIO gives none.
+    nonisolated private func toneCurveColorSpace(
+        baseCG: CGImage, gainMap gm: (data: Data, width: Int, height: Int, gainMapMaxStops: Float),
+        metadata: CGImageMetadata
+    ) -> CGColorSpace? {
+        let w = gm.width, h = gm.height
+        guard let bitmap = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                     space: p3_cs, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        bitmap.interpolationQuality = .none   // averaging would lose the extremes the curve is fitted to
+        bitmap.draw(baseCG, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let proxyBase = bitmap.makeImage() else { return nil }
+
+        let aux: [CFString: Any] = [
+            kCGImageAuxiliaryDataInfoData: gm.data,
+            kCGImageAuxiliaryDataInfoDataDescription: [
+                "PixelFormat": Int(kCVPixelFormatType_OneComponent8), "Width": w, "Height": h, "BytesPerRow": w,
+            ] as [String: Any],
+            kCGImageAuxiliaryDataInfoMetadata: metadata,
+            kCGImageAuxiliaryDataInfoColorSpace: gainmap_cs,
+        ]
+        let buffer = NSMutableData()
+        guard let dst = CGImageDestinationCreateWithData(buffer as CFMutableData, "public.heic" as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(dst, proxyBase, [kCGImageDestinationLossyCompressionQuality: 1.0] as CFDictionary)
+        CGImageDestinationAddAuxiliaryDataInfo(dst, kCGImageAuxiliaryDataTypeISOGainMap, aux as CFDictionary)
+        guard CGImageDestinationFinalize(dst),
+              let source = CGImageSourceCreateWithData(buffer as CFData, nil),
+              let decoded = CGImageSourceCreateImageAtIndex(
+                source, 0, [kCGImageSourceDecodeRequest: kCGImageSourceDecodeToHDR] as CFDictionary),
+              let colorSpace = decoded.colorSpace,
+              let icc = colorSpace.copyICCData() as Data?,
+              icc.range(of: Data("hdgm".utf8)) != nil else { return nil }
+        return colorSpace
     }
 
     /// Compute a luma (monochrome) gain map from the HDR source and tone-mapped SDR base at
@@ -1767,27 +1886,9 @@ class HDRProcessor {
     /// memory: encode to an in-memory HEIF (skipping the on-disk write + ISO conversion), then
     /// decode back with `.expandToHDR`. Used by the `.finalOutput` preview to validate fidelity.
     nonisolated private func reconstructHDRFromGainMap(sdrBase: CIImage, hdr: CIImage) throws -> CIImage {
-        let data: Data
-        let storedFactor = UserDefaults.standard.integer(forKey: "gainMapSubsampleFactor")
-        let subsampleFactor = storedFactor > 0 ? storedFactor : 1
-        if UserDefaults.standard.bool(forKey: "gainMapRGB") {
-            // RGB: round-trip through the exact same HEIC bytes the RGB exporter writes, so the
-            // preview matches the file. Subsample to match the export; quality 1.0 for a fidelity view.
-            guard let d = encodeRGBGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: [:],
-                                                   subsampleFactor: subsampleFactor, quality: 1.0) else {
-                try Task.checkCancellation()
-                throw ProcessingError.gainMapGenerationFailed
-            }
-            data = d
-        } else {
-            // Luma gain map — same bytes the exporter writes.
-            guard let d = encodeMonoManualGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: [:],
-                                                          subsampleFactor: subsampleFactor, quality: 1.0) else {
-                try Task.checkCancellation()
-                throw ProcessingError.gainMapGenerationFailed
-            }
-            data = d
-        }
+        // The exact bytes the exporter writes for the current Settings; quality 1.0 for a fidelity view.
+        let data = try encodeGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: [:],
+                                             options: .fromUserDefaults(), quality: 1.0)
         guard let reconstructed = CIImage(data: data, options: [.expandToHDR: true]) else {
             throw ProcessingError.gainMapExtractionFailed
         }
@@ -1801,8 +1902,8 @@ class HDRProcessor {
     /// reconstruction — so the preview reflects the 1× / ½× setting (½× looks softer) while keeping
     /// the same pixel geometry as the other previews (zoom / Compare line up).
     nonisolated private func extractGainMapImage(sdrBase: CIImage, hdr: CIImage) throws -> CIImage {
-        let storedFactor = UserDefaults.standard.integer(forKey: "gainMapSubsampleFactor")
-        let subsampleFactor = storedFactor > 0 ? storedFactor : 1
+        let options = ExportOptions.fromUserDefaults()
+        let subsampleFactor = options.gainMapSubsampleFactor
         // Scale a gain map (built at 1/subsampleFactor) back up to the SDR base extent.
         func upscaledToBase(_ image: CIImage, gmWidth: Int, gmHeight: Int) -> CIImage {
             let baseExtent = sdrBase.extent
@@ -1810,7 +1911,7 @@ class HDRProcessor {
             let sy = baseExtent.height / CGFloat(gmHeight)
             return image.transformed(by: CGAffineTransform(scaleX: sx, y: sy))
         }
-        if UserDefaults.standard.bool(forKey: "gainMapRGB") {
+        if options.rgbGainMap {
             guard let gm = computeRGBGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor) else {
                 try Task.checkCancellation()
                 throw ProcessingError.gainMapGenerationFailed

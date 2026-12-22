@@ -18,6 +18,15 @@ struct PreferencesView: View {
     @AppStorage("gainMapRGB")
     private var gainMapRGB: Bool = true
 
+    /// Reproduce the structure of the iPhone's own HDR photos. Forces a luma gain map at half resolution:
+    /// the two controls above then show the forced values, disabled; the stored choices are untouched
+    /// and come back when this is turned off (`ExportOptions` applies the same rule).
+    @AppStorage("appleNativeMatch")
+    private var appleNativeMatch: Bool = false
+
+    private var effectiveSubsample: Int { appleNativeMatch ? 2 : gainMapSubsampleFactor }
+    private var effectiveRGB: Bool { gainMapRGB && !appleNativeMatch }
+
     /// Pixel-peeping zoom level (percent of actual pixels): 100 = 1 image px : 1 point.
     @AppStorage("pixelPeepZoomLevel")
     private var pixelPeepZoomLevel: Int = 200
@@ -82,17 +91,34 @@ struct PreferencesView: View {
 
                     Divider()
 
+                    // Apple-native match
+                    Toggle("Match iPhone HDR photo format", isOn: $appleNativeMatch)
+                        .settingLabel()
+
+                    Text("""
+                         Writes files structured like the HDR photos taken by an iPhone: 8-bit SDR base, \
+                         monochrome half-resolution gain map stored both as ISO 21496-1 and in Apple's \
+                         own format, and Apple's headroom tags. Not needed for HDR to work on Apple \
+                         devices, and slightly lower quality than the defaults. It locks the two gain \
+                         map settings below.
+                         """)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+
+                    Divider()
+
                     // Gain map resolution
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Gain Map Resolution")
                             .settingLabel()
-                        Picker("Gain Map Resolution", selection: $gainMapSubsampleFactor) {
+                        Picker("Gain Map Resolution", selection: appleNativeMatch ? .constant(2) : $gainMapSubsampleFactor) {
                             Text("Half (½×)").tag(2)
                             Text("Full (1×)").tag(1)
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
                         .fixedSize()
+                        .disabled(appleNativeMatch)
                     }
 
                     Text("""
@@ -112,15 +138,16 @@ struct PreferencesView: View {
                           """, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
                         .foregroundStyle(.orange)
-                        .opacity(gainMapSubsampleFactor != 1 ? 1 : 0)
-                        .accessibilityHidden(gainMapSubsampleFactor == 1)
+                        .opacity(effectiveSubsample != 1 ? 1 : 0)
+                        .accessibilityHidden(effectiveSubsample == 1)
 
                     Divider()
 
                     // RGB gain map
                     VStack(alignment: .leading, spacing: 8) {
-                        Toggle("Export RGB gain map", isOn: $gainMapRGB)
+                        Toggle("Export RGB gain map", isOn: appleNativeMatch ? .constant(false) : $gainMapRGB)
                             .settingLabel()
+                            .disabled(appleNativeMatch)
                     }
 
                     Text("""
@@ -140,8 +167,8 @@ struct PreferencesView: View {
                           """, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
                         .foregroundStyle(.orange)
-                        .opacity(!gainMapRGB ? 1 : 0)
-                        .accessibilityHidden(gainMapRGB)
+                        .opacity(!effectiveRGB ? 1 : 0)
+                        .accessibilityHidden(effectiveRGB)
                 }
                 .padding(14)
             }
@@ -263,6 +290,7 @@ struct PreferencesView: View {
                     heicExportQuality = 0.95
                     gainMapSubsampleFactor = 1
                     gainMapRGB = true
+                    appleNativeMatch = false
                     pixelPeepZoomLevel = 200
                     autoClipTolerancePercent = 1.0
                     automaticUpdateCheck = true

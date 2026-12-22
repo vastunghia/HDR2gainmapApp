@@ -125,6 +125,7 @@ struct MainInterfaceView: View {
     /// must re-render them.
     @AppStorage("gainMapRGB") private var gainMapRGB = true
     @AppStorage("gainMapSubsampleFactor") private var gainMapSubsampleFactor = 1
+    @AppStorage("appleNativeMatch") private var appleNativeMatch = false
     @AppStorage(ReconstructionErrorMetric.defaultsKey) private var reconstructionErrorMetric =
         ReconstructionErrorMetric.worstChannel.rawValue
     @State private var showComparisonHelp = false
@@ -278,6 +279,7 @@ struct MainInterfaceView: View {
             // picks the right variant. Covers single and Compare views and shows the loading spinner.
             .onChange(of: gainMapRGB) { viewModel.refreshAfterGainMapSettingChange() }
             .onChange(of: gainMapSubsampleFactor) { viewModel.refreshAfterGainMapSettingChange() }
+            .onChange(of: appleNativeMatch) { viewModel.refreshAfterGainMapSettingChange() }
             // The Reconstruction Error metric (picker under the view chips) is folded into that view's
             // cache key the same way.
             .onChange(of: reconstructionErrorMetric) { viewModel.refreshAfterGainMapSettingChange() }

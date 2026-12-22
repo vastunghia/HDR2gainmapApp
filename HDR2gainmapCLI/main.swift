@@ -13,6 +13,7 @@ struct CLIArguments {
     let auto: Bool
     let autoTolerancePercent: Double?
     let rgb: Bool           // emit a 3-channel (RGB) ISO 21496-1 gain map instead of luma
+    let appleMatch: Bool    // reproduce the structure of iPhone HDR photos (forces luma, half resolution)
     let skipPreview: Bool   // experimental: skip generatePreview so the auto search runs cold (perf bench)
     let searchOnly: Bool    // experimental: run the auto search then exit before export (perf bench)
 
@@ -26,6 +27,7 @@ struct CLIArguments {
         var auto = false
         var autoTolerancePercent: Double? = nil
         var rgb = false
+        var appleMatch = false
         var skipPreview = false
         var searchOnly = false
         var positionalArgs: [String] = []
@@ -45,6 +47,8 @@ struct CLIArguments {
                 auto = true
             } else if arg == "--rgb" {
                 rgb = true
+            } else if arg == "--apple-match" {
+                appleMatch = true
             } else if arg == "--skip-preview" {
                 skipPreview = true
             } else if arg == "--search-only" {
@@ -63,6 +67,11 @@ struct CLIArguments {
             }
         }
 
+        if appleMatch, rgb || (gainMapSubsample ?? 2) != 2 {
+            print("❌ --apple-match forces a luma gain map at half resolution: it cannot be combined with --rgb or another --gainmap-subsample")
+            return nil
+        }
+
         guard positionalArgs.count == 2 else {
             return nil
         }
@@ -76,6 +85,7 @@ struct CLIArguments {
             auto: auto,
             autoTolerancePercent: autoTolerancePercent,
             rgb: rgb,
+            appleMatch: appleMatch,
             skipPreview: skipPreview,
             searchOnly: searchOnly
         )
@@ -97,6 +107,8 @@ struct CLIArguments {
                            pixels clipped in any single SDR channel within the tolerance
           --auto-tolerance=PCT   Per-channel clip tolerance for --auto, percent of pixels (default 1.0)
           --rgb            Emit a 3-channel (RGB) ISO 21496-1 gain map instead of luma (monochrome)
+          --apple-match    Structure the file like an iPhone HDR photo: 8-bit base, half-resolution
+                           luma gain map in both ISO and Apple formats, Apple headroom tags
 
         Example:
           HDR2gainmapCLI input.png output.heic --verify
@@ -195,11 +207,13 @@ func main() async {
     let exportOptions = HDRProcessor.ExportOptions(
         rgbGainMap: args.rgb,
         gainMapSubsampleFactor: args.gainMapSubsample ?? 1,
-        quality: HDRProcessor.ExportOptions.defaultQuality
+        quality: HDRProcessor.ExportOptions.defaultQuality,
+        appleNativeMatch: args.appleMatch
     )
     let processor = HDRProcessor.shared
 
     if args.verbose {
+        if args.appleMatch { print("   Format: matching iPhone HDR photos") }
         print("   Gain map: \(args.rgb ? "RGB (3-channel)" : "luma (1-channel)")")
         let subsample = exportOptions.gainMapSubsampleFactor
         print("   Gain map resolution: \(subsample <= 1 ? "full (1×)" : "1/\(subsample)×")")

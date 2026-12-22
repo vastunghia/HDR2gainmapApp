@@ -305,7 +305,7 @@ The app computes the gain map itself, pixel by pixel, in linear Display P3: for 
 
 ### 3. Final Export
 
-Once the gain map has been computed, the app writes the final HEIC by combining the SDR base, the gain map, and the preserved source metadata — in a **single write to disk**. The SDR base is encoded as the primary 10-bit image and the gain map is attached under the standard `kCGImageAuxiliaryDataTypeISOGainMap` slot (with matching ISO 21496-1 binary metadata) by ImageIO, all in one pass. The gain map is stored at full resolution by default, or subsampled if you pick half resolution in the Settings window. A small thumbnail (up to 416 px, about 35 KB) is embedded too, as in native iPhone photos. Original Exif/TIFF/GPS metadata is preserved: the app appends itself to the `Software` tag and strips the legacy Apple MakerNote headroom tags (33 & 48) so the modern ISO scheme is emitted rather than the legacy Apple one.
+Once the gain map has been computed, the app writes the final HEIC by combining the SDR base, the gain map, and the preserved source metadata — in a **single write to disk**. The SDR base is encoded as the primary 10-bit image and the gain map is attached under the standard `kCGImageAuxiliaryDataTypeISOGainMap` slot (with matching ISO 21496-1 binary metadata) by ImageIO, all in one pass. The gain map is stored at full resolution by default, or subsampled if you pick half resolution in the Settings window. A small thumbnail (up to 416 px, about 35 KB) is embedded too, as in native iPhone photos. Original Exif/TIFF/GPS metadata is preserved: the app appends itself to the `Software` tag and strips the legacy Apple MakerNote headroom tags (33 & 48) so the modern ISO scheme is emitted rather than the legacy Apple one (the **Match iPhone HDR photo format** setting writes both).
 
 > **Note:** earlier versions let Core Image compute and embed the gain map into an in-memory HEIC, then re-encoded that buffer into the ISO 21496-1 layout (and an even older one wrote the HEIC to disk twice); both gain-map kinds are now assembled directly as ISO 21496-1 in a single write.
 
@@ -415,6 +415,11 @@ options are grouped into **Export**, **General Settings**, and **Updates**.
 
 - **HEIC Quality** — the HEIF compression quality (default: 0.95); higher quality produces larger
   files with better fidelity.
+- **Match iPhone HDR photo format** — off by default. When on, exported files are structured like the
+  HDR photos taken by an iPhone: 8-bit SDR base, monochrome half-resolution gain map stored both as ISO
+  21496-1 and in Apple's own format, a matching HDR color profile, and Apple's headroom tags. It is not
+  needed for HDR to work on Apple devices, and quality is slightly lower than with the defaults. While it
+  is on, the two gain map settings below are locked; your own choices come back when you turn it off.
 - **Gain Map Resolution** — whether the gain map is stored at full (**1×**, the default) or half
   (**½×**) image resolution. Full keeps every detail; half shrinks the file but softens highlight
   detail, where the gain map does most of its work.
@@ -510,8 +515,8 @@ HDR2gainmapCLI [OPTIONS] <input.png|tif> <output.heic>
 ```
 
 Options include `--auto` (auto-pick the source headroom), `--gainmap-subsample=N` (gain map
-resolution), `--rgb` (emit an RGB gain map instead of the CLI's monochrome default), and `--verify`
-(validate the output after writing).
+resolution), `--rgb` (emit an RGB gain map instead of the CLI's monochrome default), `--apple-match`
+(structure the file like an iPhone HDR photo), and `--verify` (validate the output after writing).
 
 ## Technical Details
 
