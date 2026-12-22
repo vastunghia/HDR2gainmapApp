@@ -87,6 +87,18 @@ jobs:
           CODE_SIGNING_REQUIRED=NO \
           CODE_SIGNING_ALLOWED=NO
 
+    # The exports only need the CLI; build the app once too, so a file that breaks it does not go unnoticed.
+    - name: Build the app
+      if: ${{ matrix.os_label == 'macos15-intel' }}
+      run: |
+        xcodebuild \
+          -project HDR2gainmapApp.xcodeproj \
+          -scheme HDR2gainmapApp \
+          -configuration Debug \
+          -derivedDataPath ./build \
+          build \
+          CODE_SIGNING_ALLOWED=NO
+
     - name: Locate CLI binary
       id: cli_path
       run: |
@@ -149,24 +161,11 @@ jobs:
     - name: Verify the iPhone-format export
       run: swift Scripts/verify_apple_match.swift "$RESULTS_DIR/${PREFIX}_${OS_LABEL}_half_appleMatch_auto_q95.heic"
 
+    # Not on macOS 26: there the system derives a too bright curve for any file without an embedded one,
+    # whatever we write. Its files are checked on macOS 15 by the job below.
     - name: Verify the SDR rendition
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && matrix.os_label != 'macos26' }}
       run: swift -O Scripts/verify_sdr_rendition.swift "$RESULTS_DIR"/${PREFIX}_${OS_LABEL}_*.heic
-
-    # TEMPORARY: which tone-curve profile does macOS 26 derive, and how does it render?
-    - name: Diagnose the tone-curve profile
-      if: ${{ !cancelled() && matrix.os_label == 'macos26' }}
-      run: |
-        swiftc -O -o /tmp/agcdiag Scripts/agcdiag.swift
-        /tmp/agcdiag "$RESULTS_DIR/${PREFIX}_${OS_LABEL}_half_appleMatch_auto_q95.heic" agcdiag
-
-    - name: Upload the diagnosis
-      if: ${{ !cancelled() && matrix.os_label == 'macos26' }}
-      uses: actions/upload-artifact@v4
-      with:
-        name: agcdiag
-        path: agcdiag
-        retention-days: 3
 
     - name: Upload test artifacts
       if: always()
@@ -182,7 +181,7 @@ jobs:
     name: Read macOS 26 files on macOS 15
     needs: test-cli-export
     if: ${{ !cancelled() }}
-    runs-on: macos-15
+    runs-on: macos-15-intel   # usually free sooner than the ARM runners
     steps:
     - uses: actions/checkout@v4
 

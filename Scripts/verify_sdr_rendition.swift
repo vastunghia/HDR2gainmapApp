@@ -2,7 +2,8 @@
 // Checks that a gain-map HEIC looks like its own SDR base when the system renders its HDR version for an
 // SDR display (headroom 1), which is what Preview does. A bad tone-curve profile or an excessive declared
 // headroom shows up here (blown-out or dark picture) while the full-headroom HDR rendition stays correct.
-// The result depends on the macOS version that READS the file.
+// The result depends on the macOS version that READS the file: macOS 26 and 27 fail any file without an
+// embedded tone curve (they derive a too bright one), so run it on macOS 15.
 // Usage: swift Scripts/verify_sdr_rendition.swift <file.heic> ...     (exit 0 = all files pass)
 
 import CoreGraphics
