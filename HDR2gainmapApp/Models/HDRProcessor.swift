@@ -2006,6 +2006,14 @@ class HDRProcessor {
             throw ProcessingError.invalidColorSpace(cs_name(fileCI.colorSpace))
         }
         
+        // Transparent pixels are flattened onto black here, in linear light, so everything downstream
+        // sees one opaque image. Left to the encoder, `createCGImage` in `.RGB10` (no alpha) blends them
+        // in gamma-encoded space, while the gain map is computed on linear values: the SDR base came out
+        // too dark for its gain map wherever the source was partly transparent (issue #26).
+        let opaqueCI = rawData.hasAlpha
+            ? fileCI.composited(over: CIImage(color: .black).cropped(to: fileCI.extent))
+            : fileCI
+
         // Linear P3 image (per-worker context inside a batch, shared otherwise). NOTE: this
         // `createCGImage` overload is *deferred* — it returns at once and renders when the pixels are
         // first needed; Core Image then keeps its own GPU copy. Deliberately kept that way: forcing
@@ -2014,7 +2022,7 @@ class HDRProcessor {
         // CPU from this CGImage would re-render each time, so the measurements render it themselves
         // (see `analyzeLinearImage`).
         guard let residentCG = searchCtx.createCGImage(
-            fileCI,
+            opaqueCI,
             from: fileCI.extent,
             format: .RGBAf,
             colorSpace: linear_p3

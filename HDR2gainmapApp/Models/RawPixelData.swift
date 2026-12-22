@@ -21,4 +21,12 @@ nonisolated final class RawPixelData: @unchecked Sendable {
         self.cgImage = cgImage
         self.properties = properties
     }
+
+    /// Whether the file has an alpha channel (it may still be fully opaque).
+    var hasAlpha: Bool {
+        switch cgImage.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast: return false
+        default: return true
+        }
+    }
 }
