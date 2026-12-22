@@ -1928,6 +1928,46 @@ class HDRProcessor {
         return Self.rawDataCache.object(forKey: key) != nil || hdrCache.object(forKey: key) != nil
     }
     
+    // MARK: - Source transparency
+
+    /// Below this alpha a pixel counts as transparent: half an 8-bit step short of opaque, so rounding
+    /// noise in a 16-bit alpha channel is ignored.
+    nonisolated private static let opaqueAlphaThreshold: CGFloat = 1 - 0.5 / 255
+
+    nonisolated(unsafe) private static let transparentFractionCache = NSCache<NSURL, NSNumber>()
+
+    /// Fraction (0…1) of the source's pixels that are fully or partly transparent, wherever they are.
+    /// They are flattened onto black (see `createCIImageFromRawData`), which the user should know about.
+    /// 0 at no cost for files without an alpha channel, and for unreadable ones; otherwise one
+    /// `CIAreaAverage` render of the source, cached.
+    @concurrent nonisolated func transparentPixelFraction(url: URL) async -> Double {
+        let key = url as NSURL
+        if let cached = Self.transparentFractionCache.object(forKey: key) { return cached.doubleValue }
+        if Self.rawDataCache.object(forKey: key) == nil { _ = try? loadHDR(url: url) }
+        guard let raw = Self.rawDataCache.object(forKey: key), raw.hasAlpha else { return 0 }
+
+        // R = 1 − alpha, on an opaque image; then binarize and average. The alpha bias makes the filter's
+        // output extent infinite, hence the crop.
+        let source = CIImage(cgImage: raw.cgImage)
+        let transparency = CIFilter.colorMatrix()
+        transparency.inputImage = source
+        transparency.rVector = CIVector(x: 0, y: 0, z: 0, w: -1)
+        transparency.gVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+        transparency.bVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+        transparency.aVector = CIVector(x: 0, y: 0, z: 0, w: 0)
+        transparency.biasVector = CIVector(x: 1, y: 0, z: 0, w: 1)
+        let mask = thresh01(transparency.outputImage!.cropped(to: source.extent),
+                            threshold: 1 - Self.opaqueAlphaThreshold)
+        let fraction = Double(max(0, min(1, areaAverage(mask, context: ctx_linear_p3)[0])))
+        Self.transparentFractionCache.setObject(NSNumber(value: fraction), forKey: key)
+        return fraction
+    }
+
+    /// A transparent-pixel fraction for display, e.g. "0.2%" ("<0.1%" when it would round to zero).
+    nonisolated static func transparentPercentString(_ fraction: Double) -> String {
+        fraction < 0.0005 ? "<0.1%" : String(format: "%.1f%%", fraction * 100)
+    }
+
     // MARK: - HDR Loading with Raw Data Cache
     
     /// Load HDR once: decode the file once, then cache both the source decode and the materialized

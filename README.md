@@ -183,7 +183,9 @@ The application accepts **HDR PNG and TIFF files** with the following specificat
 - **Color Space**: wide-gamut (e.g. Display P3 or BT.2020); other primaries are converted automatically
 - **Bit Depth**: 16-bit per channel (what HDR editors export; 8-bit files are not rejected, but 8 bits
   are too few for a PQ/HLG curve and band visibly)
-- **Channels**: RGB or RGBA
+- **Channels**: RGB or RGBA. Transparency is not kept: transparent areas become black in the exported
+  file (partly transparent pixels are blended with black), and the app warns you when an image has any.
+  Lightroom can leave some along the edges after a rotation or lens correction — crop them out first
 - **File Extensions**: `.png`, `.tif`, `.tiff`
 
 The HDR transfer function is detected directly from the file's color space, so HDR images

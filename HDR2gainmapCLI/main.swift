@@ -242,6 +242,12 @@ func main() async {
             print()
         }
         
+        let transparent = await processor.transparentPixelFraction(url: inputURL)
+        if transparent > 0 {
+            print("⚠️  Transparent pixels in the input (\(HDRProcessor.transparentPercentString(transparent))): " +
+                  "they become black in the output")
+        }
+
         // Auto tone-mapping: search the lowest source headroom within the clip tolerance and
         // feed it to the export via the Direct method (exact pass-through of the found value).
         if args.auto {

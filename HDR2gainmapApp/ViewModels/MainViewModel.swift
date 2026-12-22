@@ -204,6 +204,9 @@ class MainViewModel {
     
     var measuredHeadroomRaw: Float = 1.0    // Raw headroom value measured from the HDR file
     var measuredHeadroom: Float = 1.0       // Clamped convenience value (always ≥ 1.0)
+
+    /// Fraction of the selected image's pixels that are transparent in the source (exported as black).
+    private(set) var transparentFraction: Double = 0
     
     // Token used by views to force a redraw once the percentile → headroom lookup table becomes available.
     // (Views only invalidate when they read a property that changes.)
@@ -447,6 +450,7 @@ class MainViewModel {
         self.currentRightCIImage = nil
         self.clippingStats = nil
         self.autoTuneNote = nil // the note describes the previous image's auto-tune
+        self.transparentFraction = 0
 
         // Restore the preview view-state if this image was seen before; otherwise present the default
         // for a never-seen image: Single, SDR-tonemapped, clipping mask on, no zoom (divider centered).
@@ -477,6 +481,10 @@ class MainViewModel {
         let tHist = Prof.tic()
         await generateHistograms()
         Prof.toc("selectImage.generateHistograms [\(file)]", tHist)
+
+        // Warn about transparent areas (free for sources without an alpha channel).
+        let transparent = await processor.transparentPixelFraction(url: image.url)
+        if self.selectedImage?.url == image.url { self.transparentFraction = transparent }
 
         // Now that the foreground work is done, warm the neighbors in the background.
         schedulePrefetch(around: image)
@@ -1217,6 +1225,7 @@ class MainViewModel {
         var succeeded: [String] = []
         var failed: [(String, String)] = []
         var skipped: [String] = []
+        var flattened: [String] = []
         var cancelled = false
 
         let totalCount = images.count
@@ -1276,6 +1285,9 @@ class MainViewModel {
                 do {
                     try await processor.export(params: job.params, options: options, to: job.outputURL)
                     succeeded.append(job.filename)
+                    if await processor.transparentPixelFraction(url: job.params.url) > 0 {
+                        flattened.append(job.filename)
+                    }
                 } catch is CancellationError {
                     cancelled = true
                     break jobLoop
@@ -1296,6 +1308,7 @@ class MainViewModel {
             succeeded: succeeded,
             failed: failed,
             skipped: skipped,
+            flattened: flattened,
             cancelled: cancelled
         )
         showExportSummary = true
@@ -1439,6 +1452,8 @@ struct ExportResults {
     let succeeded: [String]
     let failed: [(fileName: String, reason: String)]
     let skipped: [String]
+    /// Exported files whose source had transparent areas, now black (a subset of `succeeded`).
+    var flattened: [String] = []
     var cancelled: Bool = false
 
     var successCount: Int { succeeded.count }

@@ -151,7 +151,8 @@ struct PreviewPane: View {
             
             // Metadata bar
             if let selectedImage = viewModel.selectedImage {
-                MetadataBar(image: selectedImage, headroomRaw: viewModel.measuredHeadroomRaw)
+                MetadataBar(image: selectedImage, headroomRaw: viewModel.measuredHeadroomRaw,
+                            transparentFraction: viewModel.transparentFraction)
                     .id(selectedImage.id)
             }
         }
@@ -402,6 +403,7 @@ struct PreviewPane: View {
 struct MetadataBar: View {
     let image: HDRImage
     let headroomRaw: Float
+    let transparentFraction: Double
     
     @State private var metadata: ImageMetadata?
     @State private var loadError: Bool = false
@@ -463,6 +465,17 @@ struct MetadataBar: View {
                             label: "File Size",
                             value: metadata.fileSizeString
                         )
+                    }
+
+                    if transparentFraction > 0 {
+                        MetadataItem(
+                            icon: "exclamationmark.triangle",
+                            label: "Transparent",
+                            value: HDRProcessor.transparentPercentString(transparentFraction) + " → black",
+                            valueColor: .orange
+                        )
+                        .help("This image has transparent areas. The exported HEIC has no transparency: "
+                              + "they become black. Crop or fill them in your editor to avoid it.")
                     }
                 }
                 .padding(.horizontal, 16)

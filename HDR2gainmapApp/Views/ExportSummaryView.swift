@@ -73,6 +73,32 @@ struct ExportSummaryView: View {
                 .background(Color.orange.opacity(0.05))
             }
             
+            // Files whose transparent areas became black
+            if !results.flattened.isEmpty {
+                Divider()
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Transparent Areas Exported as Black:")
+                        .font(.headline)
+                        .foregroundStyle(.orange)
+
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(results.flattened, id: \.self) { fileName in
+                                Label(fileName, systemImage: "exclamationmark.triangle")
+                                    .font(.subheadline)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 100)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .background(Color.orange.opacity(0.05))
+            }
+
             // Failed files list
             if !results.failed.isEmpty {
                 Divider()
