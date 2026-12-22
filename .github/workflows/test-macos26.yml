@@ -1,4 +1,4 @@
-name: Test Export on macOS 15 and 26
+name: Test Export on macOS 15, 26 and 27
 
 on:
   # push:
@@ -20,6 +20,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - runner: xcode-27   # GitHub's label for the macOS 27 image
+            os_label: macos27
+            xcode: "27.2"
           - runner: macos-26
             os_label: macos26
           - runner: macos-15
@@ -41,7 +44,7 @@ jobs:
     - name: Setup Xcode
       uses: maxim-lobanov/setup-xcode@v1
       with:
-        xcode-version: "26.2" # latest-stable
+        xcode-version: ${{ matrix.xcode || '26.2' }}
 
     - name: Display system information
       run: |
@@ -161,10 +164,10 @@ jobs:
     - name: Verify the iPhone-format export
       run: swift Scripts/verify_apple_match.swift "$RESULTS_DIR/${PREFIX}_${OS_LABEL}_half_appleMatch_auto_q95.heic"
 
-    # Not on macOS 26: there the system derives a too bright curve for any file without an embedded one,
-    # whatever we write. Its files are checked on macOS 15 by the job below.
+    # Not on macOS 26 and 27: there the system derives a too bright curve for any file without an embedded
+    # one, whatever we write. Their files are checked on macOS 15 by the job below.
     - name: Verify the SDR rendition
-      if: ${{ !cancelled() && matrix.os_label != 'macos26' }}
+      if: ${{ !cancelled() && startsWith(matrix.os_label, 'macos15') }}
       run: swift -O Scripts/verify_sdr_rendition.swift "$RESULTS_DIR"/${PREFIX}_${OS_LABEL}_*.heic
 
     - name: Upload test artifacts
@@ -176,21 +179,21 @@ jobs:
         retention-days: 7
 
   # A file can look right on the system that wrote it and wrong on an older one, so read the macOS 26
-  # exports on macOS 15 too.
-  read-macos26-files-on-macos15:
-    name: Read macOS 26 files on macOS 15
+  # and 27 exports on macOS 15 too.
+  read-newer-files-on-macos15:
+    name: Read macOS 26 and 27 files on macOS 15
     needs: test-cli-export
     if: ${{ !cancelled() }}
     runs-on: macos-15-intel   # usually free sooner than the ARM runners
     steps:
     - uses: actions/checkout@v4
 
-    - name: Download the macOS 26 exports
+    - name: Download the macOS 26 and 27 exports
       uses: actions/download-artifact@v4
       with:
-        pattern: test-outputs-*-macos26
-        path: macos26
+        pattern: test-outputs-*-macos2*
+        path: newer
         merge-multiple: true
 
     - name: Verify the SDR rendition
-      run: swift -O Scripts/verify_sdr_rendition.swift macos26/*.heic
+      run: swift -O Scripts/verify_sdr_rendition.swift newer/*.heic
