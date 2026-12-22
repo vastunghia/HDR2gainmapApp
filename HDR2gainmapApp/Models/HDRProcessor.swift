@@ -819,7 +819,7 @@ class HDRProcessor {
             "PixelFormat": Int(kCVPixelFormatType_OneComponent8),   // 'L008' = 8-bit single-channel luma
             "Width": gm.width, "Height": gm.height, "BytesPerRow": gm.width,
         ]
-        // The profile only refines what ImageIO derives anyway; without it the PQ tag is just as valid.
+        // Without a (good) tone curve the PQ tag is just as valid: the reader derives its own.
         let auxColorSpace = appleNativeMatch
             ? toneCurveColorSpace(baseCG: baseCG, gainMap: gm, metadata: meta) ?? gainmap_cs
             : gainmap_cs   // ← PQ, so iOS keeps the gain map (see gainmap_cs)
@@ -908,7 +908,9 @@ class HDRProcessor {
     /// The HDR color space (ICC with an `hdgm` tone curve, like the one iPhone photos carry) that ImageIO
     /// derives from this very image, read back from a proxy of the file: same gain map, base reduced to the
     /// gain map's size. (A smaller proxy misses rare highlights, which shape the top of the curve.) nil if
-    /// ImageIO gives none.
+    /// ImageIO gives none, or a bad one: macOS 26 and 27 derive curves that blow out the highlights on SDR
+    /// displays, and an embedded curve is obeyed by every reader, macOS 15 included. So the curve must make
+    /// the proxy look like its own SDR base (all systems render a given curve alike, so checking here is enough).
     nonisolated private func toneCurveColorSpace(
         baseCG: CGImage, gainMap gm: (data: Data, width: Int, height: Int, gainMapMaxStops: Float, gamma: Float),
         metadata: CGImageMetadata
@@ -940,8 +942,28 @@ class HDRProcessor {
                 source, 0, [kCGImageSourceDecodeRequest: kCGImageSourceDecodeToHDR] as CFDictionary),
               let colorSpace = decoded.colorSpace,
               let icc = colorSpace.copyICCData() as Data?,
-              icc.range(of: Data("hdgm".utf8)) != nil else { return nil }
+              icc.range(of: Data("hdgm".utf8)) != nil,
+              let rendition = sdrLumaPercentiles(decoded), let base = sdrLumaPercentiles(proxyBase),
+              zip(rendition, base).allSatisfy({ abs(log2(($0 + 0.001) / ($1 + 0.001))) <= 0.15 })   // stops
+        else { return nil }
         return colorSpace
+    }
+
+    /// Luma median, 90th and 99th percentile of `image` as the system renders it for an SDR display
+    /// (headroom 1). Same measure as `Scripts/verify_sdr_rendition.swift`.
+    nonisolated private func sdrLumaPercentiles(_ image: CGImage) -> [Float]? {
+        let w = max(1, image.width / 4), h = max(1, image.height / 4)
+        let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue
+            | CGBitmapInfo.byteOrder32Little.rawValue
+        guard let context = CGContext(data: nil, width: w, height: h, bitsPerComponent: 32, bytesPerRow: w * 16,
+                                      space: linear_p3, bitmapInfo: info),
+              context.setEDRTargetHeadroom(1) else { return nil }
+        context.interpolationQuality = .none
+        context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let p = context.data?.assumingMemoryBound(to: Float.self) else { return nil }
+        let (wr, wg, wb) = Constants.displayP3LumaWeights
+        let luma = (0..<(w * h)).map { wr * p[$0 * 4] + wg * p[$0 * 4 + 1] + wb * p[$0 * 4 + 2] }.sorted()
+        return [0.5, 0.9, 0.99].map { luma[Int($0 * Double(luma.count - 1))] }
     }
 
     /// Compute a luma (monochrome) gain map from the HDR source and tone-mapped SDR base at
