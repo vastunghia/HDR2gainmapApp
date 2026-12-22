@@ -95,14 +95,15 @@ jobs:
         echo "✅ Found CLI at: $CLI_PATH"
         chmod +x "$CLI_PATH"
 
-    # Export the same input four ways — {full, half} gain-map resolution × two gain-map kinds:
+    # Export the same input five ways — {full, half} gain-map resolution × two gain-map kinds:
     #   monoManual = luma gain map we hand-assemble, aux tagged ITUR_2100_PQ (the CLI default)
     #   rgb        = 3-channel gain map we hand-assemble, aux tagged ITUR_2100_PQ (--rgb)
+    # plus appleMatch = structured like an iPhone HDR photo (--apple-match; forces luma, half).
     # Always with Auto tone-mapping, at the engine's default HEIC quality (0.95).
     #
     # The CLI takes its export options from the command line only (never from UserDefaults), so each
     # run is deterministic regardless of earlier runs on the same runner.
-    - name: Run export tests (4 combinations)
+    - name: Run export tests (5 combinations)
       run: |
         set -euo pipefail
         CLI="${{ steps.cli_path.outputs.cli_path }}"
@@ -120,6 +121,7 @@ jobs:
         run half monoManual --gainmap-subsample=2
         run full rgb        --gainmap-subsample=1 --rgb
         run half rgb        --gainmap-subsample=2 --rgb
+        run half appleMatch --apple-match
 
         echo "📦 Produced:"
         ls -lh "$RESULTS_DIR"/${PREFIX}_${OS_LABEL}_*.heic
@@ -143,6 +145,9 @@ jobs:
           exit 1
         fi
         echo "✅ All outputs verified"
+
+    - name: Verify the iPhone-format export
+      run: swift Scripts/verify_apple_match.swift "$RESULTS_DIR/${PREFIX}_${OS_LABEL}_half_appleMatch_auto_q95.heic"
 
     - name: Upload test artifacts
       if: always()
