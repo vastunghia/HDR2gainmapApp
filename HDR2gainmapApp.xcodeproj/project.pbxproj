@@ -77,7 +77,9 @@
 			membershipExceptions = (
 				fix_gainmap.swift,
 				inspect_metadata.swift,
+				verify_apple_match.swift,
 				verify_export.swift,
+				verify_sdr_rendition.swift,
 			);
 			target = 49A019CE2EA821E700A03362 /* HDR2gainmapApp */;
 		};
