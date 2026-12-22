@@ -25,8 +25,24 @@ nonisolated final class MetalHistogramCalculator: @unchecked Sendable {
     // shared across threads (e.g. background prefetch + main-thread histogram generation).
     private let lock = NSLock()
     
+    /// The one GPU shared by this calculator and the `CIContext`s that render into its textures. With
+    /// more than one GPU, Core Image's own choice (the external GPU) can differ from
+    /// `MTLCreateSystemDefaultDevice()`; rendering into a texture of the *other* device leaves it all
+    /// zeros without reporting any error (measured headroom 0, blown-out SDR base). An external GPU is
+    /// preferred, as Core Image does by default.
+    static let sharedDevice: MTLDevice? =
+        MTLCopyAllDevices().first(where: \.isRemovable) ?? MTLCreateSystemDefaultDevice()
+
+    /// A Core Image context on `sharedDevice` (the methods below need a context on that device).
+    static func makeContext(workingColorSpace: CGColorSpace) -> CIContext {
+        let options: [CIContextOption: Any] = [.workingColorSpace: workingColorSpace,
+                                               .outputColorSpace: workingColorSpace]
+        guard let device = sharedDevice else { return CIContext(options: options) }
+        return CIContext(mtlDevice: device, options: options)
+    }
+
     init?() {
-        guard let device = MTLCreateSystemDefaultDevice(),
+        guard let device = Self.sharedDevice,
               let commandQueue = device.makeCommandQueue(),
               // The default Metal library (Xcode builds HistogramShaders.metal automatically).
               let library = device.makeDefaultLibrary(),
@@ -115,7 +131,8 @@ nonisolated final class MetalHistogramCalculator: @unchecked Sendable {
 
         // 2) HDR histogram, 3) peak, 4) percentile buckets over [0, range(peak)].
         guard let histogram = runHistogram(pipeline: histogramLinearPipeline, texture: texture),
-              let peak = runPeakLuminance(texture: texture) else {
+              let peak = runPeakLuminance(texture: texture),
+              peak > 0 else {   // all black, or the render never reached the texture: let the CPU decide
             return nil
         }
         let range = luminanceRange(peak)

@@ -91,8 +91,7 @@ nonisolated final class SearchResources: @unchecked Sendable {
     let ctx: CIContext
     let histogram: MetalHistogramCalculator?
     init(workingColorSpace: CGColorSpace) {
-        ctx = CIContext(options: [.workingColorSpace: workingColorSpace,
-                                  .outputColorSpace: workingColorSpace])
+        ctx = MetalHistogramCalculator.makeContext(workingColorSpace: workingColorSpace)
         histogram = MetalHistogramCalculator()
     }
 }
@@ -251,7 +250,9 @@ class HDRProcessor {
     // threads (CIContext is thread-safe). Initialized in `init` because it depends on `linear_p3`.
     nonisolated private let ctx_linear_p3: CIContext
 
-    nonisolated private let encode_ctx = CIContext()
+    // On the shared GPU: it also renders into the Metal calculator's textures (SDR histogram).
+    nonisolated private let encode_ctx =
+        MetalHistogramCalculator.sharedDevice.map { CIContext(mtlDevice: $0) } ?? CIContext()
 
     // MARK: Per-worker search resources (batch parallelism)
 
@@ -263,8 +264,7 @@ class HDRProcessor {
     }
 
     private init() {
-        ctx_linear_p3 = CIContext(options: [.workingColorSpace: linear_p3,
-                                            .outputColorSpace: linear_p3])
+        ctx_linear_p3 = MetalHistogramCalculator.makeContext(workingColorSpace: linear_p3)
         let totalRAM = ProcessInfo.processInfo.physicalMemory / (1024 * 1024 * 1024)
         let maxCacheSizeGB = min(max(Int(Double(totalRAM) * 0.12), 2), 8)  // Min 2GB, Max 8GB
         
