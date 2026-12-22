@@ -149,6 +149,25 @@ jobs:
     - name: Verify the iPhone-format export
       run: swift Scripts/verify_apple_match.swift "$RESULTS_DIR/${PREFIX}_${OS_LABEL}_half_appleMatch_auto_q95.heic"
 
+    - name: Verify the SDR rendition
+      if: ${{ !cancelled() }}
+      run: swift -O Scripts/verify_sdr_rendition.swift "$RESULTS_DIR"/${PREFIX}_${OS_LABEL}_*.heic
+
+    # TEMPORARY: which tone-curve profile does macOS 26 derive, and how does it render?
+    - name: Diagnose the tone-curve profile
+      if: ${{ !cancelled() && matrix.os_label == 'macos26' }}
+      run: |
+        swiftc -O -o /tmp/agcdiag Scripts/agcdiag.swift
+        /tmp/agcdiag "$RESULTS_DIR/${PREFIX}_${OS_LABEL}_half_appleMatch_auto_q95.heic" agcdiag
+
+    - name: Upload the diagnosis
+      if: ${{ !cancelled() && matrix.os_label == 'macos26' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: agcdiag
+        path: agcdiag
+        retention-days: 3
+
     - name: Upload test artifacts
       if: always()
       uses: actions/upload-artifact@v4
@@ -156,3 +175,23 @@ jobs:
         name: test-outputs-${{ env.PREFIX }}-${{ matrix.os_label }}
         path: ${{ env.RESULTS_DIR }}/${{ env.PREFIX }}_${{ matrix.os_label }}_*.heic
         retention-days: 7
+
+  # A file can look right on the system that wrote it and wrong on an older one, so read the macOS 26
+  # exports on macOS 15 too.
+  read-macos26-files-on-macos15:
+    name: Read macOS 26 files on macOS 15
+    needs: test-cli-export
+    if: ${{ !cancelled() }}
+    runs-on: macos-15
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download the macOS 26 exports
+      uses: actions/download-artifact@v4
+      with:
+        pattern: test-outputs-*-macos26
+        path: macos26
+        merge-multiple: true
+
+    - name: Verify the SDR rendition
+      run: swift -O Scripts/verify_sdr_rendition.swift macos26/*.heic
