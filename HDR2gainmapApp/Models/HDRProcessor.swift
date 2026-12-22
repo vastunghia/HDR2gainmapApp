@@ -706,6 +706,7 @@ class HDRProcessor {
 
         var imgProps = baseProps
         imgProps[kCGImageDestinationLossyCompressionQuality as String] = quality
+        imgProps[kCGImageDestinationEmbedThumbnail as String] = true   // small HEVC `thmb` item, like native iPhone files
 
         let buffer = NSMutableData()
         guard let dst = CGImageDestinationCreateWithData(buffer as CFMutableData, "public.heic" as CFString, 1, nil) else {
@@ -800,6 +801,7 @@ class HDRProcessor {
 
         var imgProps = baseProps
         imgProps[kCGImageDestinationLossyCompressionQuality as String] = quality
+        imgProps[kCGImageDestinationEmbedThumbnail as String] = true   // small HEVC `thmb` item, like native iPhone files
 
         let buffer = NSMutableData()
         guard let dst = CGImageDestinationCreateWithData(buffer as CFMutableData, "public.heic" as CFString, 1, nil) else {
