@@ -5,7 +5,8 @@ enum ProcessingError: LocalizedError {
     case invalidColorSpace(String?)
     case tonemapFailed
     case headroomCalculationFailed
-    case gainMapGenerationFailed
+    case gainMapGenerationFailed(String)
+    case heicEncodingFailed(String)
     case gainMapExtractionFailed
     case clipMaskFailed
     case imageConversionFailed
@@ -19,7 +20,8 @@ enum ProcessingError: LocalizedError {
         case .invalidColorSpace(let cs): return "Not an HDR image (no PQ/HLG transfer): \(cs ?? "nil")"
         case .tonemapFailed: return "Tonemapping failed"
         case .headroomCalculationFailed: return "Headroom calculation failed"
-        case .gainMapGenerationFailed: return "Gain map generation failed"
+        case .gainMapGenerationFailed(let reason): return "Gain map generation failed: \(reason)"
+        case .heicEncodingFailed(let reason): return "HEIC encoding failed: \(reason)"
         case .gainMapExtractionFailed: return "Gain map extraction failed"
         case .clipMaskFailed: return "Clip mask generation failed"
         case .imageConversionFailed: return "Image conversion failed"

@@ -654,17 +654,32 @@ class HDRProcessor {
     /// The one entry point to the encoders, shared by the export and the `.finalOutput` preview.
     nonisolated private func encodeGainMapHEICData(hdr: CIImage, sdrBase: CIImage, baseProps: [String: Any],
                                                    options: ExportOptions, quality: Double) throws -> Data {
-        let data = options.rgbGainMap
-            ? encodeRGBGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: baseProps,
-                                       subsampleFactor: options.gainMapSubsampleFactor, quality: quality)
-            : encodeMonoManualGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: baseProps,
-                                              subsampleFactor: options.gainMapSubsampleFactor, quality: quality,
-                                              appleNativeMatch: options.appleNativeMatch)
-        guard let data else {
-            try Task.checkCancellation()   // nil because the export was cancelled mid-encode
-            throw ProcessingError.gainMapGenerationFailed
+        options.rgbGainMap
+            ? try encodeRGBGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: baseProps,
+                                           subsampleFactor: options.gainMapSubsampleFactor, quality: quality)
+            : try encodeMonoManualGainMapHEICData(hdr: hdr, sdrBase: sdrBase, baseProps: baseProps,
+                                                  subsampleFactor: options.gainMapSubsampleFactor, quality: quality,
+                                                  appleNativeMatch: options.appleNativeMatch)
+    }
+
+    /// The gain map's range in stops for an image peaking at `peak` (1 = SDR white), which must be above it.
+    nonisolated private static func gainMapMaxStops(peak: Float) throws -> Float {
+        let stops = min(log2(max(1, peak)), Constants.maxGainMapStops)
+        guard stops > 0, stops.isFinite else {
+            // An all-black render is also what a graphics failure looks like: Core Image reports no error.
+            throw ProcessingError.gainMapGenerationFailed(peak > 0
+                ? "nothing in the image is brighter than SDR white (peak \(String(format: "%.3f", peak)))"
+                : "the HDR image was rendered completely black")
         }
-        return data
+        return stops
+    }
+
+    /// Runs the HEVC encode and returns the finished file.
+    nonisolated private func finalizedHEIC(_ destination: CGImageDestination, _ buffer: NSMutableData) throws -> Data {
+        guard CGImageDestinationFinalize(destination) else {
+            throw ProcessingError.heicEncodingFailed("the system encoder could not write the image")
+        }
+        return buffer as Data
     }
 
     /// The source file's preserved metadata, prepared for the output: the Apple MakerNote headroom
@@ -704,13 +719,17 @@ class HDRProcessor {
     /// Verified on macOS 15 Intel (reconstructs in Core Image and validates in Adobe's Gain Map Demo App).
     nonisolated private func encodeRGBGainMapHEICData(hdr: CIImage, sdrBase: CIImage,
                                                       baseProps: [String: Any],
-                                                      subsampleFactor: Int, quality: Double) -> Data? {
-        guard let gm = computeRGBGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor) else { return nil }
-        guard let meta = isoGainMapMetadata(channels: 3, gainMapMaxStops: gm.gainMapMaxStops) else { return nil }
-        if Task.isCancelled { return nil }   // callers report this as a CancellationError
+                                                      subsampleFactor: Int, quality: Double) throws -> Data {
+        let gm = try computeRGBGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor)
+        guard let meta = isoGainMapMetadata(channels: 3, gainMapMaxStops: gm.gainMapMaxStops) else {
+            throw ProcessingError.gainMapGenerationFailed("its metadata could not be built")
+        }
+        try Task.checkCancellation()
         guard let baseCG = encode_ctx.createCGImage(sdrBase, from: sdrBase.extent,
-                                                    format: .RGB10, colorSpace: p3_cs) else { return nil }
-        if Task.isCancelled { return nil }
+                                                    format: .RGB10, colorSpace: p3_cs) else {
+            throw ProcessingError.heicEncodingFailed("the SDR base image could not be rendered")
+        }
+        try Task.checkCancellation()
 
         let desc: [String: Any] = [
             "PixelFormat": Int(kCVPixelFormatType_32ARGB),
@@ -729,12 +748,11 @@ class HDRProcessor {
 
         let buffer = NSMutableData()
         guard let dst = CGImageDestinationCreateWithData(buffer as CFMutableData, "public.heic" as CFString, 1, nil) else {
-            return nil
+            throw ProcessingError.heicEncodingFailed("the system offers no HEIC encoder")
         }
         CGImageDestinationAddImage(dst, baseCG, imgProps as CFDictionary)
         CGImageDestinationAddAuxiliaryDataInfo(dst, kCGImageAuxiliaryDataTypeISOGainMap, aux as CFDictionary)
-        guard CGImageDestinationFinalize(dst) else { return nil }
-        return buffer as Data
+        return try finalizedHEIC(dst, buffer)
     }
 
     /// Compute a per-channel (RGB) gain map from the HDR source and tone-mapped SDR base at
@@ -742,7 +760,7 @@ class HDRProcessor {
     /// map max in stops (`gmax = min(log2(peak), Constants.maxGainMapStops)`). Per-channel ratio:
     /// `clamp(log2((hdr+k)/(min(sdr,1)+k)) / gmax, 0, 1)` with `k = 1e-5`.
     nonisolated private func computeRGBGainMap(hdr: CIImage, sdr: CIImage, factor: Int)
-        -> (data: Data, width: Int, height: Int, gainMapMaxStops: Float)? {
+        throws -> (data: Data, width: Int, height: Int, gainMapMaxStops: Float) {
         let f = max(1, factor)
         let baseExtent = sdr.extent
         // The gain map MUST have even width & height: ImageIO re-encodes this aux as YUV 4:2:0 (chroma
@@ -764,14 +782,13 @@ class HDRProcessor {
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
         encode_ctx.render(hdrS, toBitmap: &hdrBuf, rowBytes: w * 16, bounds: rect, format: .RGBAf, colorSpace: linear_p3)
         encode_ctx.render(sdrS, toBitmap: &sdrBuf, rowBytes: w * 16, bounds: rect, format: .RGBAf, colorSpace: linear_p3)
-        if Task.isCancelled { return nil }
+        try Task.checkCancellation()
 
-        var picHeadroom: Float = 1.0
+        var peak: Float = 0
         for i in stride(from: 0, to: w * h * 4, by: 4) {
-            picHeadroom = max(picHeadroom, hdrBuf[i], hdrBuf[i + 1], hdrBuf[i + 2])
+            peak = max(peak, hdrBuf[i], hdrBuf[i + 1], hdrBuf[i + 2])
         }
-        let gmaxStops = min(log2(picHeadroom), Constants.maxGainMapStops)
-        guard gmaxStops > 0, gmaxStops.isFinite else { return nil }
+        let gmaxStops = try Self.gainMapMaxStops(peak: peak)
 
         let k: Float = 0.00001
         func ch(_ hvIn: Float, _ svIn: Float) -> UInt8 {
@@ -806,14 +823,18 @@ class HDRProcessor {
     nonisolated private func encodeMonoManualGainMapHEICData(hdr: CIImage, sdrBase: CIImage,
                                                              baseProps: [String: Any],
                                                              subsampleFactor: Int, quality: Double,
-                                                             appleNativeMatch: Bool = false) -> Data? {
-        guard let gm = computeMonoGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor,
-                                          appleCompatibleGamma: appleNativeMatch) else { return nil }
-        guard let meta = isoGainMapMetadata(channels: 1, gainMapMaxStops: gm.gainMapMaxStops, gamma: gm.gamma) else { return nil }
-        if Task.isCancelled { return nil }   // callers report this as a CancellationError
+                                                             appleNativeMatch: Bool = false) throws -> Data {
+        let gm = try computeMonoGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor,
+                                        appleCompatibleGamma: appleNativeMatch)
+        guard let meta = isoGainMapMetadata(channels: 1, gainMapMaxStops: gm.gainMapMaxStops, gamma: gm.gamma) else {
+            throw ProcessingError.gainMapGenerationFailed("its metadata could not be built")
+        }
+        try Task.checkCancellation()
         guard let baseCG = encode_ctx.createCGImage(sdrBase, from: sdrBase.extent,
-                                                    format: appleNativeMatch ? .RGBX8 : .RGB10, colorSpace: p3_cs) else { return nil }
-        if Task.isCancelled { return nil }
+                                                    format: appleNativeMatch ? .RGBX8 : .RGB10, colorSpace: p3_cs) else {
+            throw ProcessingError.heicEncodingFailed("the SDR base image could not be rendered")
+        }
+        try Task.checkCancellation()
 
         let desc: [String: Any] = [
             "PixelFormat": Int(kCVPixelFormatType_OneComponent8),   // 'L008' = 8-bit single-channel luma
@@ -842,16 +863,17 @@ class HDRProcessor {
 
         let buffer = NSMutableData()
         guard let dst = CGImageDestinationCreateWithData(buffer as CFMutableData, "public.heic" as CFString, 1, nil) else {
-            return nil
+            throw ProcessingError.heicEncodingFailed("the system offers no HEIC encoder")
         }
         CGImageDestinationAddImage(dst, baseCG, imgProps as CFDictionary)
         CGImageDestinationAddAuxiliaryDataInfo(dst, kCGImageAuxiliaryDataTypeISOGainMap, aux as CFDictionary)
         if appleNativeMatch {
-            guard let apple = appleGainMapAuxiliaryInfo(gainMap: gm, description: desc) else { return nil }
+            guard let apple = appleGainMapAuxiliaryInfo(gainMap: gm, description: desc) else {
+                throw ProcessingError.gainMapGenerationFailed("the metadata of Apple's copy could not be built")
+            }
             CGImageDestinationAddAuxiliaryDataInfo(dst, kCGImageAuxiliaryDataTypeHDRGainMap, apple as CFDictionary)
         }
-        guard CGImageDestinationFinalize(dst) else { return nil }
-        return buffer as Data
+        return try finalizedHEIC(dst, buffer)
     }
 
     // MARK: Apple-native match (`ExportOptions.appleNativeMatch`)
@@ -974,7 +996,7 @@ class HDRProcessor {
     /// which must go into the metadata; otherwise `gamma` is 1.
     nonisolated private func computeMonoGainMap(hdr: CIImage, sdr: CIImage, factor: Int,
                                                 appleCompatibleGamma: Bool = false)
-        -> (data: Data, width: Int, height: Int, gainMapMaxStops: Float, gamma: Float)? {
+        throws -> (data: Data, width: Int, height: Int, gainMapMaxStops: Float, gamma: Float) {
         let f = max(1, factor)
         let baseExtent = sdr.extent
         // Even dimensions (same rationale as computeRGBGainMap: ImageIO chroma alignment).
@@ -993,7 +1015,7 @@ class HDRProcessor {
         let rect = CGRect(x: 0, y: 0, width: w, height: h)
         encode_ctx.render(hdrS, toBitmap: &hdrBuf, rowBytes: w * 16, bounds: rect, format: .RGBAf, colorSpace: linear_p3)
         encode_ctx.render(sdrS, toBitmap: &sdrBuf, rowBytes: w * 16, bounds: rect, format: .RGBAf, colorSpace: linear_p3)
-        if Task.isCancelled { return nil }
+        try Task.checkCancellation()
 
         // Display-P3 / D65 luminance weights (shared with the headroom / CDF / histogram analysis).
         let (wr, wg, wb) = Constants.displayP3LumaWeights
@@ -1001,12 +1023,11 @@ class HDRProcessor {
             return max(0, wr * b[i] + wg * b[i + 1] + wb * b[i + 2])
         }
 
-        var picHeadroom: Float = 1.0
+        var peak: Float = 0
         for p in 0..<(w * h) {
-            picHeadroom = max(picHeadroom, luma(hdrBuf, p * 4))
+            peak = max(peak, luma(hdrBuf, p * 4))
         }
-        let gmaxStops = min(log2(picHeadroom), Constants.maxGainMapStops)
-        guard gmaxStops > 0, gmaxStops.isFinite else { return nil }
+        let gmaxStops = try Self.gainMapMaxStops(peak: peak)
         let gamma = appleCompatibleGamma ? Self.appleCompatibleGamma(stops: gmaxStops) : 1
 
         let k: Float = 0.00001
@@ -1953,10 +1974,7 @@ class HDRProcessor {
             return image.transformed(by: CGAffineTransform(scaleX: sx, y: sy))
         }
         if options.rgbGainMap {
-            guard let gm = computeRGBGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor) else {
-                try Task.checkCancellation()
-                throw ProcessingError.gainMapGenerationFailed
-            }
+            let gm = try computeRGBGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor)
             let img = CIImage(bitmapData: gm.data,
                               bytesPerRow: gm.width * 4,
                               size: CGSize(width: gm.width, height: gm.height),
@@ -1966,10 +1984,7 @@ class HDRProcessor {
         }
         // Luma: visualize our hand-assembled luma gain map. Expand the L008 bytes into ARGB8
         // gray (R=G=B=gain, A=255) so we can build the CIImage with the same .ARGB8 path as RGB.
-        guard let gm = computeMonoGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor) else {
-            try Task.checkCancellation()
-            throw ProcessingError.gainMapGenerationFailed
-        }
+        let gm = try computeMonoGainMap(hdr: hdr, sdr: sdrBase, factor: subsampleFactor)
         var argb = [UInt8](repeating: 0, count: gm.width * gm.height * 4)
         gm.data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
             let lum = raw.bindMemory(to: UInt8.self)
