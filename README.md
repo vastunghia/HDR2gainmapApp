@@ -400,6 +400,11 @@ profile**, a small human-readable JSON file, and open it again later:
   (e.g. renamed or removed), you are notified with the list of missing files, and the remaining
   images are still applied.
 
+> **Note:** the tone mapping itself is done by macOS, and Apple changed it in macOS 26: the same
+> parameters give a **darker** SDR image there than on macOS 15. The preview always shows what you will
+> export on the Mac you are using, so this only matters for parameters chosen under the other version,
+> on another Mac or before a system update. In that case, check the preview before exporting.
+
 Both actions are available from the **File menu** (Save Tone-Mapping Parameters ⌘S / Open
 Tone-Mapping Parameters ⌘O), from the **Control Panel** (below the tone-mapping controls), and — for
 opening — directly from the **start screen**, so you can reopen a folder straight from a saved profile.
