@@ -114,29 +114,33 @@ jobs:
     #   monoManual = luma gain map we hand-assemble, aux tagged ITUR_2100_PQ (the CLI default)
     #   rgb        = 3-channel gain map we hand-assemble, aux tagged ITUR_2100_PQ (--rgb)
     # plus appleMatch = structured like an iPhone HDR photo (--apple-match; forces luma, half).
-    # Always with Auto tone-mapping, at the engine's default HEIC quality (0.95).
+    # Those use Auto tone-mapping; one more export uses a fixed source headroom, the same on every system,
+    # to tell a different Auto result from a different tone mapper (CIToneMapHeadroom renders darker midtones
+    # on macOS 26 and 27). One is enough: the SDR base does not depend on the gain-map kind.
+    # All at the engine's default HEIC quality (0.95).
     #
     # The CLI takes its export options from the command line only (never from UserDefaults), so each
     # run is deterministic regardless of earlier runs on the same runner.
-    - name: Run export tests (5 combinations)
+    - name: Run export tests (5 with Auto, 1 with fixed parameters)
       run: |
         set -euo pipefail
         CLI="${{ steps.cli_path.outputs.cli_path }}"
         mkdir -p "$RESULTS_DIR"
 
         run() {
-          local res="$1" ch="$2"; shift 2
-          local out="$RESULTS_DIR/${PREFIX}_${OS_LABEL}_${res}_${ch}_auto_q95.heic"
-          echo "::group::export ${res} ${ch} → $out"
-          "$CLI" "$INPUT" "$out" --auto --verbose "$@"
+          local res="$1" ch="$2" tone="$3"; shift 3
+          local out="$RESULTS_DIR/${PREFIX}_${OS_LABEL}_${res}_${ch}_${tone}_q95.heic"
+          echo "::group::export ${res} ${ch} ${tone} → $out"
+          "$CLI" "$INPUT" "$out" --verbose "$@"
           echo "::endgroup::"
         }
 
-        run full monoManual --gainmap-subsample=1
-        run half monoManual --gainmap-subsample=2
-        run full rgb        --gainmap-subsample=1 --rgb
-        run half rgb        --gainmap-subsample=2 --rgb
-        run half appleMatch --apple-match
+        run full monoManual auto --auto --gainmap-subsample=1
+        run half monoManual auto --auto --gainmap-subsample=2
+        run full rgb        auto --auto --gainmap-subsample=1 --rgb
+        run half rgb        auto --auto --gainmap-subsample=2 --rgb
+        run half appleMatch auto --auto --apple-match
+        run full monoManual sh8  --source-headroom=8 --gainmap-subsample=1
 
         echo "📦 Produced:"
         ls -lh "$RESULTS_DIR"/${PREFIX}_${OS_LABEL}_*.heic

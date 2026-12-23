@@ -514,8 +514,8 @@ option list:
 HDR2gainmapCLI [OPTIONS] <input.png|tif> <output.heic>
 ```
 
-Options include `--auto` (auto-pick the source headroom), `--gainmap-subsample=N` (gain map
-resolution), `--rgb` (emit an RGB gain map instead of the CLI's monochrome default), `--apple-match`
+Options include `--auto` (auto-pick the source headroom), `--source-headroom=N` (set it yourself),
+`--gainmap-subsample=N` (gain map resolution), `--rgb` (emit an RGB gain map instead of the CLI's monochrome default), `--apple-match`
 (structure the file like an iPhone HDR photo), and `--verify` (validate the output after writing).
 
 ## Technical Details

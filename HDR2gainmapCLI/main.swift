@@ -12,6 +12,7 @@ struct CLIArguments {
     let gainMapSubsample: Int?
     let auto: Bool
     let autoTolerancePercent: Double?
+    let sourceHeadroom: Float?  // fixed source headroom (Direct method) instead of the default Peak Max or --auto
     let rgb: Bool           // emit a 3-channel (RGB) ISO 21496-1 gain map instead of luma
     let appleMatch: Bool    // reproduce the structure of iPhone HDR photos (forces luma, half resolution)
     let skipPreview: Bool   // experimental: skip generatePreview so the auto search runs cold (perf bench)
@@ -26,6 +27,7 @@ struct CLIArguments {
         var gainMapSubsample: Int? = nil
         var auto = false
         var autoTolerancePercent: Double? = nil
+        var sourceHeadroom: Float? = nil
         var rgb = false
         var appleMatch = false
         var skipPreview = false
@@ -59,6 +61,13 @@ struct CLIArguments {
                     return nil
                 }
                 autoTolerancePercent = v
+            } else if arg.hasPrefix("--source-headroom=") {
+                // Below 1 the tone mapper behaves as at 1, so refuse it rather than ignore it.
+                guard let v = Float(arg.dropFirst("--source-headroom=".count)), v.isFinite, v >= 1 else {
+                    print("❌ Invalid value for --source-headroom: \(arg) (must be a number ≥ 1)")
+                    return nil
+                }
+                sourceHeadroom = v
             } else if arg.hasPrefix("--") || arg.hasPrefix("-") {
                 print("❌ Unknown flag: \(arg)")
                 return nil
@@ -69,6 +78,11 @@ struct CLIArguments {
 
         if appleMatch, rgb || (gainMapSubsample ?? 2) != 2 {
             print("❌ --apple-match forces a luma gain map at half resolution: it cannot be combined with --rgb or another --gainmap-subsample")
+            return nil
+        }
+
+        if auto, sourceHeadroom != nil {
+            print("❌ --source-headroom sets the value that --auto searches for: use one or the other")
             return nil
         }
 
@@ -84,6 +98,7 @@ struct CLIArguments {
             gainMapSubsample: gainMapSubsample,
             auto: auto,
             autoTolerancePercent: autoTolerancePercent,
+            sourceHeadroom: sourceHeadroom,
             rgb: rgb,
             appleMatch: appleMatch,
             skipPreview: skipPreview,
@@ -106,6 +121,8 @@ struct CLIArguments {
           --auto           Auto-pick the source headroom: lowest value keeping the fraction of
                            pixels clipped in any single SDR channel within the tolerance
           --auto-tolerance=PCT   Per-channel clip tolerance for --auto, percent of pixels (default 1.0)
+          --source-headroom=N    Tone-map with this source headroom (linear, 1.0 = SDR white; at most
+                           twice the measured headroom) instead of the default or --auto
           --rgb            Emit a 3-channel (RGB) ISO 21496-1 gain map instead of luma (monochrome)
           --apple-match    Structure the file like an iPhone HDR photo: 8-bit base, half-resolution
                            luma gain map in both ISO and Apple formats, Apple headroom tags
@@ -288,6 +305,12 @@ func main() async {
                 }
                 print()
             }
+        }
+
+        if let sourceHeadroom = args.sourceHeadroom {
+            image.settings.sourceHeadroomMethod = .direct
+            image.settings.directSourceHeadroom = sourceHeadroom
+            if args.verbose { print("🎚  Fixed source headroom: \(String(format: "%.3f", sourceHeadroom))\n") }
         }
 
         if args.searchOnly {
