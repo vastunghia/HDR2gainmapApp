@@ -1196,7 +1196,7 @@ class MainViewModel {
 
         let folderURL = inputFolderURL ?? images.first?.url.deletingLastPathComponent()
         let folderName = folderURL?.lastPathComponent ?? "images"
-        let profile = makeProfile(folder: folderURL ?? URL(fileURLWithPath: "/"),
+        var profile = makeProfile(folder: folderURL ?? URL(fileURLWithPath: "/"),
                                   entries: images.compactMap(settingsEntry(for:)))
 
         let panel = NSSavePanel()
@@ -1207,6 +1207,7 @@ class MainViewModel {
         panel.begin { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
 
+            if let folderURL { profile.folderPath = SettingsProfile.portablePath(of: folderURL, from: url) }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             encoder.dateEncodingStrategy = .iso8601
@@ -1257,9 +1258,7 @@ class MainViewModel {
             folderPanel.canChooseDirectories = true
             folderPanel.allowsMultipleSelection = false
             folderPanel.message = "Confirm the folder of the images these parameters belong to"
-            if !profile.folderPath.isEmpty {
-                folderPanel.directoryURL = URL(fileURLWithPath: profile.folderPath, isDirectory: true)
-            }
+            folderPanel.directoryURL = profile.imageFolder(from: fileURL)
 
             folderPanel.begin { [weak self] folderResponse in
                 guard let self else { return }

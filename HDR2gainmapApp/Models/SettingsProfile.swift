@@ -66,6 +66,7 @@ struct SettingsProfile: Codable {
     var schemaVersion: Int
     var appVersion: String
     var exportedAt: Date
+    /// Where the images are: absolute, or relative to the folder of the profile file (see `portablePath`).
     var folderPath: String
     var folderName: String
     /// Filename suffix last used to export several images of this folder; omitted when empty.
@@ -77,6 +78,35 @@ struct SettingsProfile: Codable {
         if let exportSuffix { return exportSuffix }
         let perImage = Set(images.map { $0.filenameSuffix ?? "" })
         return perImage.count == 1 ? perImage.first! : ""
+    }
+}
+
+// MARK: - Folder path
+
+extension SettingsProfile {
+    /// Path of the image `folder` to write in a profile saved at `file`. It is relative when one of the two folders
+    /// contains the other ("." when the file is next to the images), so that they can be moved together, also
+    /// to another Mac; otherwise it is absolute.
+    static func portablePath(of folder: URL, from file: URL) -> String {
+        // Resolved, or the same folder reached through a symbolic link would look like another one.
+        let images = folder.resolvingSymlinksInPath().pathComponents
+        let base = file.deletingLastPathComponent().resolvingSymlinksInPath().pathComponents
+        if images == base { return "." }
+        if images.starts(with: base) { return images.dropFirst(base.count).joined(separator: "/") }
+        // Not from the root: "../../.." from there would be no more portable than the absolute path.
+        if images.count > 1, base.starts(with: images) {
+            return Array(repeating: "..", count: base.count - images.count).joined(separator: "/")
+        }
+        return folder.path
+    }
+
+    /// The image folder, for a profile read from `file`; the folder of `file` when there is no path or
+    /// the folder does not exist (a profile that comes from another Mac).
+    func imageFolder(from file: URL) -> URL {
+        let base = file.deletingLastPathComponent()
+        guard !folderPath.isEmpty else { return base }
+        let folder = URL(fileURLWithPath: folderPath, isDirectory: true, relativeTo: base).standardizedFileURL
+        return FileManager.default.fileExists(atPath: folder.path) ? folder : base
     }
 }
 

@@ -419,9 +419,12 @@ profile**, a small human-readable JSON file, and open it again later:
   compact, only images that carry something are stored (customized parameters or the "ready for export"
   flag); for each, only the parameters you actually changed are saved (method,
   and the relevant source/target-headroom values). The profile also records the source folder and the
-  app version that produced it.
+  app version that produced it. If you save it next to the images (or in a folder that contains them, or
+  inside theirs), the folder is recorded relative to the file: move them together, even to another Mac, and
+  the profile still finds them.
 - **Open Tone-Mapping Parameters** lets you pick a profile, then confirm the folder it refers to (the
-  file picker is pre-positioned on the saved path). The matching images are reloaded with their
+  file picker is pre-positioned on the saved path or, if that does not exist on this Mac, on the folder of
+  the profile itself). The matching images are reloaded with their
   parameters already applied. If the profile references images that are no longer in the folder
   (e.g. renamed or removed), you are notified with the list of missing files, and the remaining
   images are still applied.
