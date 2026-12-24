@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// File ▸ Export Image… / Export All Images….
+/// File ▸ Export Image… / Export Marked Images… / Export All Images….
 struct ExportCommands: Commands {
     @FocusedValue(\.mainViewModel) private var viewModel
 
@@ -10,6 +10,8 @@ struct ExportCommands: Commands {
             Button("Export Image…") { viewModel?.exportCurrentImage() }
                 .keyboardShortcut("e", modifiers: .command)
                 .disabled(!(viewModel?.canEditCurrentImage ?? false))
+            Button(viewModel?.exportMarkedTitle ?? "Export Marked Images…") { viewModel?.exportMarkedImages() }
+                .disabled(!(viewModel?.acceptsCommands ?? false) || (viewModel?.markedImages.isEmpty ?? true))
             Button(viewModel?.exportAllTitle ?? "Export All Images…") { viewModel?.exportAllImages() }
                 .keyboardShortcut("e", modifiers: [.command, .shift])
                 .disabled(!(viewModel?.acceptsCommands ?? false))
@@ -90,7 +92,7 @@ struct ImageCommands: Commands {
                 .disabled(!accepts || (viewModel?.isAutoTuning ?? false) || (viewModel?.images.count ?? 0) <= 1)
             Button("Reset to Defaults") { viewModel?.resetSelectedImageToDefaults() }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
-                .disabled(!editable)
+                .disabled(!editable || !(viewModel?.selectedImage?.settings.isModifiedFromDefaults ?? false))
         }
     }
 }

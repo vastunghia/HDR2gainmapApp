@@ -41,9 +41,8 @@ class ProcessingSettings {
     /// Target headroom value: If nil, uses default of 1.0 (SDR).
     var targetHeadroom: Float? = nil
     
-    /// Whether the image's tone-mapping/export settings differ from the defaults — drives the
-    /// "modified" thumbnail badge. Mode-aware so that "Reset defaults" leaves it false (the reset
-    /// writes concrete values into the unused direct/target fields, which we deliberately ignore).
+    /// Whether the image's tone-mapping parameters differ from the defaults — drives the
+    /// "modified" thumbnail badge and whether Reset is available.
     var isModifiedFromDefaults: Bool {
         switch sourceHeadroomMethod {
         case .peakMax:
@@ -52,35 +51,32 @@ class ProcessingSettings {
             return true  // not the default (Peak Max) method
         }
         if adjustTargetHeadroom { return true }
-        if !filenameSuffix.isEmpty { return true }
         return false
     }
 
-    /// Restores defaults for all parameters
-    func resetDefaults(measuredHeadroom: Float) {
-        // Reset source headroom parameters for all methods
+    /// Back to the state of a photo never touched, method included (not the overlay opacity, a display
+    /// preference). nil = the dynamic defaults: measured source headroom, target 1.0.
+    func resetDefaults() {
+        sourceHeadroomMethod = .peakMax
         tonemapRatio = Self.defaultTonemapRatio
         percentile = Self.defaultPercentile
-        
-        let real = max(1.0, measuredHeadroom)
-        directSourceHeadroom = real
-        
-        // Reset target headroom
-        targetHeadroom = Self.defaultTargetHeadroom
+        directSourceHeadroom = nil
         adjustTargetHeadroom = false
+        targetHeadroom = nil
     }
-    
+
+    /// Target headroom from the slider or its field; 1 is the default (a normal SDR image).
+    func setTargetHeadroom(_ value: Float) {
+        adjustTargetHeadroom = value != Self.defaultTargetHeadroom
+        targetHeadroom = value
+    }
+
     // MARK: - Visualization
     /// Opacity of the colorized clipped-pixel overlay on the SDR preview: 0 = hidden,
     /// 1 = fully opaque. Purely a display preference (not part of `isModifiedFromDefaults`
     /// nor the exported settings profile).
     var overlayOpacity: Float = 0.8
     var overlayColor: String = "magenta"
-    
-    // MARK: - Export
-
-    /// Optional suffix to append to exported filenames
-    var filenameSuffix: String = ""
     
     init() {}
 }

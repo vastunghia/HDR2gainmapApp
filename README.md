@@ -97,9 +97,9 @@ export an HDR PNG/TIFF → Controluce → a gain-map HEIC you can drop straight 
 - **Real-time clipped-pixel overlay** (multi-color visualization highlighting which channels are
   being clipped) with adjustable opacity.
 - **Live HDR and SDR histograms** with a Lightroom-style split-axis layout (sRGB curve for SDR,
-  logarithmic for HDR) and an always-on clipping readout.
-- **Detailed clipping statistics** (always shown, including the count of clipped pixels by maxRGB)
-  with an interactive legend window.
+  logarithmic for HDR), each with its key number: the peak of the HDR input in stops, and the share of
+  clipped pixels in the SDR base.
+- **Detailed clipping statistics**, channel by channel, in an interactive legend window.
 
 </details>
 
@@ -129,15 +129,16 @@ export an HDR PNG/TIFF → Controluce → a gain-map HEIC you can drop straight 
 <details>
 <summary><b>Workflow &amp; navigation</b></summary>
 
-- **Batch export** with progress tracking and an optional per-image filename suffix (one click applies
-  it to every image); the running batch can be **cancelled** at any time (it stops promptly — the image being
+- **Batch export** of all the images or only the ones you marked, with progress tracking and an optional
+  filename suffix; the running batch can be **cancelled** at any time (it stops promptly — the image being
   processed is not written — and a summary reports what was done). Exports run in the background, so
   the app stays responsive; an existing output file is only replaced once the new one has been fully
   encoded, so a failed or cancelled export never destroys a previous one. Two images that would
-  produce the same output name (e.g. `photo.png` and `photo.tif`) are not exported, and the summary
-  says why.
+  produce the same output name (e.g. `photo.png` and `photo.tif`) get their original format in it
+  (`photo-png.heic`, `photo-tif.heic`). At the end, a short summary takes you to the files in the
+  Finder and lists only the images that need attention.
 - **Automatic saving of tone-mapping parameters**: every change (parameters, the "ready for export"
-  flag, the filename suffix) is saved automatically for the folder, and restored when you open the
+  flag, the export filename suffix) is saved automatically for the folder, and restored when you open the
   same folder again — nothing to remember, nothing lost when you quit.
 - **Save / open tone-mapping parameters**: save the per-image tone-mapping parameters of a
   whole folder to a portable JSON profile and re-apply them later — ideal for sharing a look or moving
@@ -152,11 +153,11 @@ export an HDR PNG/TIFF → Controluce → a gain-map HEIC you can drop straight 
   slider has the keyboard focus, the arrow keys adjust it instead.
 - **Thumbnail status badges**: a **"tone-mapping parameters modified"** badge flags thumbnails whose
   tone-mapping differs from the defaults, and a user-toggled **"ready for export"** flag (press the
-  **M** key on the current image) lets you mark the shots you have finished — the flag is saved
-  automatically with the folder's parameters (and in saved profiles).
-- **"In memory" indicator**: a small ⚡️ lightning-bolt badge marks the thumbnails whose pixels are
-  currently resident in memory (and will therefore load instantly); it updates live as images are
-  cached and as older ones are evicted.
+  **M** key on the current image, or click the circle on any thumbnail) lets you mark the shots you have
+  finished, then export just those with **Export Marked Images** — the flag is saved automatically with
+  the folder's parameters (and in saved profiles).
+- **Thumbnail menu**: Control-click any thumbnail to mark it, run Auto on it, reset it, export it or show
+  it in the Finder, without leaving the photo you are working on.
 
 </details>
 
@@ -234,6 +235,10 @@ The three methods below are simply three ways to arrive at a Source Headroom val
 
 #### Source Headroom Methods
 
+Whatever the method, the slider goes the same way: to the left the SDR image gets **brighter** and more
+highlights clip; to the right it **keeps the highlights** and gets darker. You can also type an exact value in
+the field above the slider. **Reset to Defaults** goes back to Peak Max at 0.80.
+
 **Peak Max**
 
 ![Controluce Screenshot - Peak Max Slider](screenshots/screenshot_slider_peakmax.png)
@@ -261,7 +266,7 @@ The three methods below are simply three ways to arrive at a Source Headroom val
 > The percentile ranks pixels by **luminance**, while a pixel counts as clipped as soon as **any one
 > channel** reaches white — so the share of clipped pixels in the SDR base is usually larger than
 > 100% minus the percentile, especially in saturated highlights (on one of our test images, 99.9% left
-> about 0.75% of pixels clipped). Check the clipping readout under the histograms for the real figure.
+> about 0.75% of pixels clipped). Check the clipping readout above the SDR histogram for the real figure.
 
 **Direct**
 
@@ -273,11 +278,11 @@ The three methods below are simply three ways to arrive at a Source Headroom val
 
 **In a nutshell:** this control lets you set the Source Headroom value directly.
 
-#### Target Headroom (Advanced)
+#### Target Headroom
 
 Everything above sets the **Source Headroom**. The **Target Headroom** is a *different* parameter — it
-is *not* one of the Source Headroom methods. It lives in its own *Advanced* section (a checkbox, off by
-default), so it stays out of the way until you deliberately reach for it.
+is *not* one of the Source Headroom methods. It lives in its own section, closed by default, so it stays
+out of the way until you deliberately reach for it.
 
 ![Controluce Screenshot - Target Headroom Slider](screenshots/screenshot_slider_target.png)
 
@@ -290,11 +295,11 @@ deliberately extreme/creative territory.
 
 The **Auto** button picks the Source Headroom for you. It searches for the **lowest** Source Headroom that still keeps clipping within a small tolerance — specifically the fraction of pixels clipped in **any single R/G/B channel**, capped at the *per-channel clip tolerance* set in Settings (default 1%).
 
-![Controluce Screenshot - Automatic Source Headroom (Auto / Auto all)](screenshots/screenshot_auto_mode.png)
+![Controluce Screenshot - Automatic Source Headroom (Auto)](screenshots/screenshot_auto_mode.png)
 
 Working per channel (rather than on overall clipping) curbs single-channel clipping — for example a clipped red channel that would otherwise tint the highlights. As with setting it by hand, a **lower** tolerance yields a more faithful but darker SDR base, while a **higher** tolerance yields a brighter base with more clipping.
 
-The value Auto finds is written into the currently active method's parameter, so you can keep fine-tuning from there. **Auto all** runs the same search on every loaded image (each with its own active method and target headroom), processed in parallel across the machine's CPU cores.
+The value Auto finds is written into the currently active method's parameter, so you can keep fine-tuning from there. **Auto for All Images**, in the menu of its arrow, runs the same search on every loaded image (each with its own active method and target headroom), processed in parallel across the machine's CPU cores.
 
 ### 2. Gain Map Generation
 
@@ -386,14 +391,17 @@ Settings.
 ## Exporting
 
 The **Export** button in the toolbar (⌘E) exports the current image. The arrow next to it opens the rest:
-**Export All Images** (⇧⌘E) writes every image of the folder to the output folder you choose, and **Export
-Settings** opens the options below. The optional filename suffix is in the **Export** section at the bottom
-of the side panel.
+**Export Marked Images** writes the images marked as ready for export to the folder you choose, **Export All
+Images** (⇧⌘E) every image of the folder, and **Export Settings** opens the options below.
+
+The panel where you choose the folder also has the optional **filename suffix**, added to the name of every
+exported image (`photo.png` with `web` becomes `photo_web.heic`) and remembered for that folder, and shows the
+format the files will have. When you export a single image, you can edit its name directly.
 
 ## Saving & Reusing Tone-Mapping Parameters
 
 **Your work is saved automatically.** Every change to an image — its tone-mapping parameters, the
-"ready for export" flag, its filename suffix — is saved a moment later (and right away when you close
+"ready for export" flag — is saved a moment later (and right away when you close
 the window, quit, or open another folder). When you open the same folder again, everything comes back
 as you left it. The automatic save lives inside the app's own storage; nothing is written into your
 image folders. Two details:
@@ -408,8 +416,8 @@ To share your parameters or carry them to another machine, save them to a **tone
 profile**, a small human-readable JSON file, and open it again later:
 
 - **Save Tone-Mapping Parameters** writes a profile for the currently open folder. To keep the file
-  compact, only images that carry something are stored (customized parameters, the "ready for export"
-  flag or a filename suffix); for each, only the parameters you actually changed are saved (method,
+  compact, only images that carry something are stored (customized parameters or the "ready for export"
+  flag); for each, only the parameters you actually changed are saved (method,
   and the relevant source/target-headroom values). The profile also records the source folder and the
   app version that produced it.
 - **Open Tone-Mapping Parameters** lets you pick a profile, then confirm the folder it refers to (the
@@ -569,13 +577,13 @@ The overlay uses a **multi-color scheme** to identify which channels are clipped
 - **Black**: All three channels clipped (maxRGB at the SDR white ceiling) — listed as *All (R+G+B)*
   in the legend window, whose diagram shows them as white, following the additive color model
 
-This allows precise diagnosis of clipping issues across the color gamut. A **Clipped Pixel Overlay
-Opacity** slider (by the histograms) fades the overlay from fully opaque down to hidden, so you can
+This allows precise diagnosis of clipping issues across the color gamut. A **Clipping Overlay**
+slider (below the histograms) fades the overlay from fully opaque down to hidden, so you can
 inspect the underlying SDR base without losing the always-on clipping readout.
 
 ### Clipping Legend & Statistics
 
-Next to the histograms, a **"Show legend & stats"** button opens the always-on-top **Clipping Legend &
+Below the histograms, the **ⓘ** button (⌘L) opens the always-on-top **Clipping Legend &
 Statistics** window — a reference for the overlay colors paired with a precise breakdown of the
 clipping in the current image.
 

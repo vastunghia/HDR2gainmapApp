@@ -12,101 +12,40 @@ func formatPercentTwoSig(_ pct: Double) -> String {
     return String(format: "%.6f%%", pct)
 }
 
+/// The tone-mapping controls of the selected photo: Source Headroom, Target Headroom (closed until asked
+/// for) and Reset. Everything fits the smallest window without scrolling while Target Headroom is closed.
 struct ControlPanel: View {
-    @Bindable var viewModel: MainViewModel
+    let viewModel: MainViewModel
     let panelWidth: CGFloat
-    
+
+    @State private var showsTargetHeadroom = false
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // Tone-Mapping Parameters header (consistent with Histograms header)
-                HStack(spacing: 8) {
-                    Text("Tone-Mapping Parameters")
-                        .font(.headline)
-
-                    Button {
-                        viewModel.showTonemapHelp()
-                    } label: {
-                        Image(systemName: "questionmark.circle")
-                            .frame(width: 20, height: 20)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Tone-Mapping Help")
-                    .help("What do these tone-mapping controls do?")
-
-                    Spacer()
+            if let image = viewModel.selectedImage {
+                VStack(alignment: .leading, spacing: 0) {
+                    SourceHeadroomSection(settings: image.settings, viewModel: viewModel)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                    Divider()
+                    TargetHeadroomSection(settings: image.settings, viewModel: viewModel,
+                                          isExpanded: $showsTargetHeadroom)
+                    Divider()
+                    Button("Reset to Defaults") { viewModel.resetToDefaults(image) }
+                        .disabled(!viewModel.isCurrentImageValid || viewModel.isAutoTuning
+                                  || !image.settings.isModifiedFromDefaults)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(Color(nsColor: .controlBackgroundColor))
-                
-                Divider()
-                
-                if let selectedImage = viewModel.selectedImage {
-                    // Tone-mapping controls
-                    TonemapControlsSection(
-                        settings: Binding(
-                            get: { selectedImage.settings },
-                            set: { selectedImage.settings = $0 }
-                        ),
-                        viewModel: viewModel,
-                        onSettingsChange: {
-                            // Auto-refresh is always enabled
-                            viewModel.debouncedRefreshPreview()
-                        }
-                    )
-                    .padding(.top, 24)
-                    
-                    Divider()
-                        .padding(.top, 24)
-
-                    // "Mark as ready" hint (the M key toggles the green thumbnail flag).
-                    HStack(spacing: 6) {
-                        Image(systemName: "checkmark.circle.fill")
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, .green)
-                            .accessibilityHidden(true)
-                        Text("Press M to mark / unmark current image")
-                            .foregroundStyle(Color.detailText)
-                        Spacer(minLength: 0)
-                    }
-                    .font(.caption)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 12)
-                    .padding(.bottom, 12)
-
-                    // Export header (consistent style)
-                    HStack {
-                        Text("Export")
-                            .font(.headline)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Color(nsColor: .controlBackgroundColor))
-                    
-                    Divider()
-                    
-                    // Export options (the export itself is in the toolbar and in the File menu)
-                    ExportSection(viewModel: viewModel)
-                        .padding(.top, 12)
-                } else {
-                    // No image selected
-                    VStack(spacing: 12) {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 40))
-                            .foregroundStyle(Color.detailText)
-                        Text("Select an image to adjust its tone-mapping parameters")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.detailText)
-                            .multilineTextAlignment(.center)
-                    }
+                // New controls for each photo: a value being typed can't end up on the next one.
+                .id(image.id)
+            } else {
+                Text("Select an image to adjust its tone-mapping parameters")
+                    .font(.subheadline)
+                    .foregroundStyle(Color.detailText)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 40)
-                }
-                
-                Spacer()
+                    .padding(40)
             }
         }
         .frame(width: panelWidth)
@@ -114,575 +53,299 @@ struct ControlPanel: View {
     }
 }
 
-// MARK: - Tonemap Controls Section
+// MARK: - Source Headroom
 
-struct TonemapControlsSection: View {
-    @Binding var settings: ProcessingSettings
+private struct SourceHeadroomSection: View {
+    @Bindable var settings: ProcessingSettings
     @Bindable var viewModel: MainViewModel
-    let onSettingsChange: () -> Void
+
+    private var isDisabled: Bool { !viewModel.isCurrentImageValid || viewModel.isAutoTuning }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            // SOURCE HEADROOM SECTION
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    Text("Source Headroom")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 4) {
+                Text("Source Headroom")
+                    .font(.headline)
+                Button {
+                    viewModel.showTonemapHelp()
+                } label: {
+                    Image(systemName: "questionmark.circle")
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Tone-Mapping Help")
+                .help("What do these tone-mapping controls do?")
 
-                    Spacer()
-
-                    if viewModel.isAutoTuning {
-                        if viewModel.autoTuneCurrentFile.isEmpty {
-                            // Single-image tune: indeterminate spinner.
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            // Batch tune: determinate bar.
-                            ProgressView(value: viewModel.autoTuneProgress)
-                                .controlSize(.small)
-                                .frame(width: 60)
-                        }
-                        Button("Cancel") {
-                            viewModel.cancelAutoTune()
-                        }
-                    } else {
-                        Button("Auto") {
-                            viewModel.autoTuneSelectedImage()
-                        }
-                        .disabled(!viewModel.isCurrentImageValid || viewModel.isExporting)
-                        .help("Find the lowest source headroom keeping per-channel clipping within the tolerance set in Settings")
-
-                        Button("Auto all") {
-                            viewModel.autoTuneAllImages()
-                        }
-                        .disabled(viewModel.images.count <= 1 || viewModel.isExporting)
-                        .help("Apply the Auto search to every loaded image (each image's own method and target headroom)")
-                    }
-                }
-                .confirmationDialog(
-                    "\(viewModel.autoTuneModifiedCount) image(s) already have hand-tuned tone-mapping parameters",
-                    isPresented: $viewModel.showAutoTuneConfirmation
-                ) {
-                    Button("Re-tune all images") {
-                        viewModel.startAutoTuneAll(includeModified: true)
-                    }
-                    Button("Skip hand-tuned images") {
-                        viewModel.startAutoTuneAll(includeModified: false)
-                    }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("Auto will overwrite their source-headroom parameter.")
-                }
-
-                if viewModel.isAutoTuning && !viewModel.autoTuneCurrentFile.isEmpty {
-                    Text("Auto-tuning \(viewModel.autoTuneCurrentFile)…")
-                        .font(.caption2)
-                        .foregroundStyle(Color.detailText)
-                }
-
-                // Method picker
-                Picker("Method", selection: $settings.sourceHeadroomMethod) {
-                    ForEach(ProcessingSettings.SourceHeadroomMethod.allCases, id: \.self) { method in
-                        Text(method.rawValue).tag(method)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .disabled(!viewModel.isCurrentImageValid || viewModel.isAutoTuning)
-                .onChange(of: settings.sourceHeadroomMethod) {
-                    onSettingsChange()
-                }
-
-                // Parameters based on selected method
-                switch settings.sourceHeadroomMethod {
-                case .peakMax:
-                    PeakMaxControls(
-                        settings: $settings,
-                        onSettingsChange: onSettingsChange,
-                        isDisabled: !viewModel.isCurrentImageValid || viewModel.isAutoTuning
-                    )
-                case .percentile:
-                    PercentileControls(
-                        settings: $settings,
-                        onSettingsChange: onSettingsChange,
-                        isDisabled: !viewModel.isCurrentImageValid || viewModel.isAutoTuning
-                    )
-                case .direct:
-                    DirectSourceHeadroomControls(
-                        settings: $settings,
-                        measuredHeadroom: viewModel.measuredHeadroom,
-                        onSettingsChange: onSettingsChange,
-                        isDisabled: !viewModel.isCurrentImageValid || viewModel.isAutoTuning
-                    )
-                }
-
-                if let note = viewModel.autoTuneNote {
-                    Text(note)
-                        .font(.caption2)
-                        .foregroundStyle(Color.detailText)
-                }
-            }
-            
-            Divider()
-            
-            // TARGET HEADROOM SECTION
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("Target Headroom")
-                        .font(.subheadline)
-                        .fontWeight(.semibold)
-                    
-                    Spacer()
-                    
-                    Text("(Advanced)")
-                        .font(.caption)
-                        .foregroundStyle(Color.detailText)
-                }
-                
-                // Checkbox to enable target headroom adjustment.
-                // The reset-to-1.0 lives in the binding setter (not an `.onChange`) so it
-                // fires only on a real user toggle — an `.onChange(of:)` would also fire when
-                // `settings` rebinds to another image on selection change, writing 1.0 into
-                // the newly selected image.
-                Toggle("Adjust also Target headroom", isOn: Binding(
-                    get: { settings.adjustTargetHeadroom },
-                    set: { newValue in
-                        settings.adjustTargetHeadroom = newValue
-                        if !newValue {
-                            settings.targetHeadroom = 1.0
-                        }
-                        onSettingsChange()
-                    }
-                ))
-                .disabled(!viewModel.isCurrentImageValid)
-                
-                // Target headroom slider — shown only when the user opts into adjusting it, so by
-                // default (off) it (and its surrounding text) takes no space at all.
-                if settings.adjustTargetHeadroom {
-                    TargetHeadroomControls(
-                        settings: $settings,
-                        measuredHeadroom: viewModel.measuredHeadroom,
-                        onSettingsChange: onSettingsChange,
-                        isDisabled: !viewModel.isCurrentImageValid
-                    )
-                }
-            }
-            
-            Divider()
-            
-            // Reset button
-            HStack {
-                Button("Reset to defaults") {
-                    viewModel.resetSelectedImageToDefaults()
-                }
-                .disabled(!viewModel.isCurrentImageValid)
-                
                 Spacer()
-                
-                // Optional: Show current method's default value as hint
-                Text(defaultHintText())
-                    .font(.caption2)
+                autoControls
+            }
+            .frame(minHeight: 22)
+
+            if viewModel.isAutoTuning && !viewModel.autoTuneCurrentFile.isEmpty {
+                Text("Auto-tuning \(viewModel.autoTuneCurrentFile)…")
+                    .font(.caption)
+                    .foregroundStyle(Color.detailText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Picker("Method", selection: Binding(
+                get: { settings.sourceHeadroomMethod },
+                set: { settings.sourceHeadroomMethod = $0; viewModel.debouncedRefreshPreview() }
+            )) {
+                ForEach(ProcessingSettings.SourceHeadroomMethod.allCases, id: \.self) { method in
+                    Text(method.rawValue).tag(method)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .disabled(isDisabled)
+
+            // Whatever the method, a higher source headroom (right) compresses more of the highlights:
+            // they keep their detail, and the image gets darker.
+            parameter
+                .disabled(isDisabled)
+
+            if let note = viewModel.autoTuneNote {
+                Text(note)
+                    .font(.caption)
                     .foregroundStyle(Color.detailText)
             }
-
         }
-        .padding(.horizontal)
     }
 
-    // Add this helper function inside TonemapControlsSection:
-    private func defaultHintText() -> String {
+    @ViewBuilder
+    private var autoControls: some View {
+        if viewModel.isAutoTuning {
+            if viewModel.autoTuneCurrentFile.isEmpty {
+                ProgressView().controlSize(.small)   // one image
+            } else {
+                ProgressView(value: viewModel.autoTuneProgress)
+                    .controlSize(.small)
+                    .frame(width: 60)
+            }
+            Button("Cancel") { viewModel.cancelAutoTune() }
+        } else {
+            Menu("Auto") {
+                Button("Auto for All \(viewModel.images.count) Images…") { viewModel.autoTuneAllImages() }
+                    .disabled(viewModel.images.count <= 1)
+                Divider()
+                SettingsLink { Text("Auto Settings…") }
+            } primaryAction: {
+                viewModel.autoTuneSelectedImage()
+            }
+            .menuStyle(.button)
+            .fixedSize()
+            .accessibilityLabel("Auto")
+            .disabled(!viewModel.isCurrentImageValid || viewModel.isExporting)
+            .help("Find the lowest source headroom keeping per-channel clipping within the tolerance set in Settings")
+            .confirmationDialog(
+                "\(viewModel.autoTuneModifiedCount) image(s) already have hand-tuned tone-mapping parameters",
+                isPresented: $viewModel.showAutoTuneConfirmation
+            ) {
+                Button("Re-tune All Images") { viewModel.startAutoTuneAll(includeModified: true) }
+                Button("Skip Hand-Tuned Images") { viewModel.startAutoTuneAll(includeModified: false) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Auto will overwrite their source-headroom parameter.")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var parameter: some View {
         switch settings.sourceHeadroomMethod {
         case .peakMax:
-            // tonemapRatio = 0.2 → displayed as 0.8 (reversed)
-            let displayedDefault = 1.0 - ProcessingSettings.defaultTonemapRatio
-            return "Default: \(String(format: "%.1f", displayedDefault))"
+            // Reversed: the UI shows 1 − the stored ratio, so that right keeps more highlights.
+            let ratio = binding(get: { 1 - Double(settings.tonemapRatio) },
+                                set: { settings.tonemapRatio = Float(1 - $0) })
+            ParameterSlider(title: "Tonemap Ratio", position: ratio, range: 0...1, value: ratio, valueRange: 0...1,
+                            format: "%.2f", footer: .ends)
         case .percentile:
-            return "Default: \(String(format: "%.3f%%", ProcessingSettings.defaultPercentile * 100))"
+            ParameterSlider(title: "Percentile",
+                            position: binding(get: { PercentileScale.position(of: Double(settings.percentile)) },
+                                              set: { settings.percentile = Float(PercentileScale.percentile(at: $0)) }),
+                            range: 0...1,
+                            value: binding(get: { Double(settings.percentile) * 100 },
+                                           set: { settings.percentile = Float($0 / 100) }),
+                            valueRange: PercentileScale.range.lowerBound * 100 ... PercentileScale.range.upperBound * 100,
+                            format: "%.3f%%", footer: .ends)
         case .direct:
-            return "Default: measured headroom"
+            // From 1: the tone-mapping filter treats any lower source headroom as 1. Not set yet = the
+            // measured headroom.
+            let headroom = binding(get: { Double(settings.directSourceHeadroom ?? max(1, viewModel.measuredHeadroom)) },
+                                   set: { settings.directSourceHeadroom = Float($0) })
+            let range = 1...max(1, Double(viewModel.measuredHeadroom)) * 2
+            ParameterSlider(title: "Value", position: headroom, range: range, value: headroom, valueRange: range,
+                            format: "%.3f", footer: .ends)
         }
+    }
+
+    private func binding(get: @escaping () -> Double, set: @escaping (Double) -> Void) -> Binding<Double> {
+        Binding(get: { get() }, set: { set($0); viewModel.debouncedRefreshPreview() })
     }
 }
 
-// MARK: - Peak Max Controls
+/// Percentile slider scale: most of the track is spent near 100%, where the useful values are.
+private enum PercentileScale {
+    static let range = 0.95...0.99999
 
-struct PeakMaxControls: View {
-    @Binding var settings: ProcessingSettings
-    let onSettingsChange: () -> Void
-    let isDisabled: Bool
-    
-    private let tonemapRatioRange: ClosedRange<Float> = 0.0...1.0
-    
-    /// The Peak Max slider is intentionally reversed: moving the thumb to the right decreases the
-    /// underlying `settings.tonemapRatio` that feeds the tone-mapping curve.
-    private var tonemapRatioSliderBinding: Binding<Float> {
-        Binding(
-            get: {
-                tonemapRatioRange.lowerBound + tonemapRatioRange.upperBound - settings.tonemapRatio
-            },
-            set: { newUIValue in
-                settings.tonemapRatio = tonemapRatioRange.lowerBound + tonemapRatioRange.upperBound - newUIValue
-                onSettingsChange()
-            }
-        )
+    /// p = min + (max − min) · (1 − (1 − s^⅓)³), for a slider position s in 0…1.
+    static func percentile(at position: Double) -> Double {
+        let s = min(max(position, 0), 1)
+        let p = range.lowerBound + (range.upperBound - range.lowerBound) * (1 - pow(1 - cbrt(s), 3))
+        return min(max(p, range.lowerBound), range.upperBound)
     }
-    
-    /// Display the UI-facing value so the number grows as the thumb moves to the right.
-    private var displayedTonemapRatio: Float {
-        tonemapRatioRange.lowerBound + tonemapRatioRange.upperBound - settings.tonemapRatio
-    }
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Tonemap Ratio")
-                    .font(.caption)
-                Spacer()
-                Text(String(format: "%.2f", Double(displayedTonemapRatio)))
-                    .font(.caption)
-                    .foregroundStyle(Color.detailText)
-                    .monospacedDigit()
-            }
-            
-            Slider(value: tonemapRatioSliderBinding, in: tonemapRatioRange) { Text("Tonemap Ratio") }
-                .labelsHidden()
-                .accessibilityValue(String(format: "%.2f", Double(displayedTonemapRatio)))
-                .disabled(isDisabled)
-            
-            Text("Controls the softening curve applied to peak brightness")
-                .font(.caption2)
-                .foregroundStyle(Color.detailText)
-        }
-        .padding(.vertical, 4)
+
+    static func position(of percentile: Double) -> Double {
+        // Float noise must not keep the thumb from reaching the ends.
+        if percentile <= range.lowerBound + 1e-6 { return 0 }
+        if percentile >= range.upperBound - 1e-6 { return 1 }
+        let normalized = (percentile - range.lowerBound) / (range.upperBound - range.lowerBound)
+        return pow(1 - cbrt(1 - normalized), 3)
     }
 }
 
-// MARK: - Percentile Controls
+// MARK: - Target Headroom
 
-struct PercentileControls: View {
-    @Binding var settings: ProcessingSettings
-    let onSettingsChange: () -> Void
-    let isDisabled: Bool
-    
-    // Curve parameters
-    private let beta: Double = 1.0/3.0
-    private let k: Double = 3.0
-    
-    private let minP: Double = 0.95
-    private let maxP: Double = 0.99999
-    
-    // Tick marks: fixed slider positions with their corresponding percentiles.
-    private let tickMarks: [(sliderPos: Double, label: String)] = [
-        (0.0, "95%"),
-        (0.2, "99.6%"),
-        (0.4, "99.9%"),
-        (0.6, "99.98%"),
-        (0.8, "99.997%"),
-        (1.0, "99.999%")
-    ]
-    
-    // Percentile → slider position (inverse mapping)
-    private var sliderPosition: Double {
-        let percentileDouble = Double(settings.percentile)
-        
-        // Use a tolerance to absorb Float conversion noise.
-        let tolerance = 1e-6
-        
-        // Handle the endpoints explicitly for better precision.
-        if percentileDouble <= minP + tolerance {
-            return 0.0
-        }
-        if percentileDouble >= maxP - tolerance {
-            return 1.0
-        }
-        
-        let range = maxP - minP
-        let normalized = (percentileDouble - minP) / range
-        
-        // s = {1 - [1 - normalized]^(1/k)}^(1/β)
-        let inner = 1.0 - normalized
-        let powered = pow(inner, 1.0 / k)
-        let subtracted = 1.0 - powered
-        let result = pow(subtracted, 1.0 / beta)
-        
-        // Clamp to ensure rounding noise doesn't prevent reaching the endpoints.
-        if !result.isFinite || result.isNaN {
-            return 0.0
-        }
-        return min(max(result, 0.0), 1.0)
-    }
-    
-    // Slider position → percentile (forward mapping)
-    private func setPercentileFromSlider(_ s: Double) {
-        // Handle the endpoints explicitly to avoid Float precision issues.
-        if s <= 0.0 {
-            settings.percentile = Float(minP)
-            return
-        }
-        
-        if s >= 1.0 {
-            settings.percentile = Float(maxP)
-            return
-        }
-        
-        let range = maxP - minP
-        
-        // P = minP + (maxP - minP) * (1 - (1 - s^β)^k)
-        let sBeta = pow(s, beta)
-        let inner = 1.0 - sBeta
-        let powered = pow(inner, k)
-        let normalized = 1.0 - powered
-        let percentile = minP + range * normalized
-        
-        // Clamp to avoid out-of-range values.
-        settings.percentile = Float(min(max(percentile, minP), maxP))
-    }
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Percentile")
-                    .font(.caption)
-                Spacer()
-                Text(String(format: "%.3f%%", settings.percentile * 100))
-                    .font(.caption)
-                    .foregroundStyle(Color.detailText)
-                    .monospacedDigit()
-            }
-            
-            // Slider
-            Slider(
-                value: Binding(
-                    get: { sliderPosition },
-                    set: {
-                        setPercentileFromSlider($0)
-                        onSettingsChange()
-                    }
-                ),
-                in: 0.0...1.0
-            ) { Text("Percentile") }
-            .labelsHidden()
-            .accessibilityValue(String(format: "%.3f%%", settings.percentile * 100))
-            .disabled(isDisabled)
-            
-            // Tick marks below the slider
-            ZStack(alignment: .topLeading) {
-                GeometryReader { geometry in
-                    ForEach(Array(tickMarks.enumerated()), id: \.offset) { _, tick in
-                        // SwiftUI's Slider has an internal padding of ~10pt per side.
-                        // Compensate to align ticks with the effective track.
-                        let sliderPadding: CGFloat = 10.0
-                        let effectiveWidth = geometry.size.width - (sliderPadding * 2)
-                        let xPosition = sliderPadding + (effectiveWidth * tick.sliderPos)
-                        
-                        VStack(spacing: 2) {
-                            // Tick mark line
-                            Rectangle()
-                                .fill(Color.secondary.opacity(0.4))
-                                .frame(width: 1, height: 6)
-                            
-                            // Label below the line
-                            Text(tick.label)
-                                .font(.system(size: 10))
-                                .foregroundStyle(Color.detailText)
-                                .fixedSize()
-                        }
-                        .frame(width: 0, height: 0, alignment: .top) // Anchor point
-                        .offset(x: xPosition, y: 0) // Offset from the anchor point
-                    }
-                }
-            }
-            .frame(height: 24) // Height for tick line + label
-            .accessibilityHidden(true)   // the slider reads its value itself
-            
-            Text("Uses histogram-based peak detection for robust headroom calculation")
-                .font(.caption2)
-                .foregroundStyle(Color.detailText)
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-// MARK: - Direct Source Headroom Controls
-
-struct DirectSourceHeadroomControls: View {
-    @Binding var settings: ProcessingSettings
-    let measuredHeadroom: Float
-    let onSettingsChange: () -> Void
-    let isDisabled: Bool
-    
-    private var maxLimit: Float {
-        let real = max(1.0, measuredHeadroom)
-        return real * 2.0
-    }
-    private func fmt(_ v: Float) -> String { String(format: "%.3f", v) }
-    
-    // Binding that maps optional to sensible default
-    private var sourceBinding: Binding<Float> {
-        Binding(
-            get: { settings.directSourceHeadroom ?? max(1.0, measuredHeadroom) },
-            set: { settings.directSourceHeadroom = $0; onSettingsChange() }
-        )
-    }
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Value")
-                    .font(.caption)
-                Spacer()
-                Text(fmt(sourceBinding.wrappedValue))
-                    .font(.caption)
-                    .foregroundStyle(Color.detailText)
-                    .monospacedDigit()
-            }
-            
-            // From 1: the tone-mapping filter treats any lower source headroom as 1.
-            Slider(value: sourceBinding, in: 1.0...maxLimit) { Text("Source Headroom") }
-                .labelsHidden()
-                .accessibilityValue(fmt(sourceBinding.wrappedValue))
-                .disabled(isDisabled)
-            
-            Text("Direct control of source headroom parameter")
-                .font(.caption2)
-                .foregroundStyle(Color.detailText)
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-// MARK: - Target Headroom Controls
-
-struct TargetHeadroomControls: View {
-    @Binding var settings: ProcessingSettings
-    let measuredHeadroom: Float
-    let onSettingsChange: () -> Void
-    let isDisabled: Bool
-    
-    private var maxLimit: Float {
-        let real = max(1.0, measuredHeadroom)
-        return real * 2.0
-    }
-    private func fmt(_ v: Float) -> String { String(format: "%.3f", v) }
-    
-    // Binding that maps optional to default 1.0
-    private var targetBinding: Binding<Float> {
-        Binding(
-            get: { settings.targetHeadroom ?? 1.0 },
-            set: { settings.targetHeadroom = $0; onSettingsChange() }
-        )
-    }
-    
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Value")
-                    .font(.caption)
-                Spacer()
-                Text(fmt(targetBinding.wrappedValue))
-                    .font(.caption)
-                    .foregroundStyle(Color.detailText)
-                    .monospacedDigit()
-            }
-            
-            Slider(value: targetBinding, in: 0.1...maxLimit) { Text("Target Headroom") }
-                .labelsHidden()
-                .accessibilityValue(fmt(targetBinding.wrappedValue))
-                .disabled(isDisabled)
-            
-            Text("Normally set to 1.0 for SDR output")
-                .font(.caption2)
-                .foregroundStyle(Color.detailText)
-        }
-        .padding(.vertical, 4)
-    }
-}
-
-// MARK: - Export Section
-
-struct ExportSection: View {
+private struct TargetHeadroomSection: View {
+    let settings: ProcessingSettings
     let viewModel: MainViewModel
-    @State private var showAppliedFeedback = false
-    @State private var appliedCount = 0
-    
+    @Binding var isExpanded: Bool
+
+    private var target: Double { Double(settings.targetHeadroom ?? ProcessingSettings.defaultTargetHeadroom) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            // FILENAME SUFFIX
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Filename Suffix (optional)")
-                    .font(.caption)
-                    .foregroundStyle(Color.detailText)
-                
-                if let selectedImage = viewModel.selectedImage {
-                    HStack(spacing: 8) {
-                        TextField("e.g., \"processed\" or \"_v2\"", text: Binding(
-                            get: { selectedImage.settings.filenameSuffix },
-                            set: { selectedImage.settings.filenameSuffix = $0 }
-                        ))
-                        .textFieldStyle(.roundedBorder)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                isExpanded.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .frame(width: 10)
+                    Text("Target Headroom")
+                        .font(.headline)
+                    Spacer()
+                    Text(target == 1 ? "1.0 (default)" : String(format: "%.2f", target))
                         .font(.subheadline)
-                        .accessibilityLabel("Filename Suffix")
-                        
-                        Button(action: {
-                            applySuffixToAllImages(selectedImage.settings.filenameSuffix)
-                            appliedCount = viewModel.images.count
-                            
-                            // Mostra feedback
-                            withAnimation {
-                                showAppliedFeedback = true
-                            }
-                            
-                            // Nascondi dopo 2.5 secondi
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                                withAnimation {
-                                    showAppliedFeedback = false
-                                }
-                            }
-                        }) {
-                            Text("Apply to all")
-                        }
-                        .disabled(viewModel.images.count <= 1)
-                        .help("Apply this suffix to all \(viewModel.images.count) loaded images")
-                    }
-                    
-                    // VISUAL FEEDBACK
-                    if showAppliedFeedback {
-                        HStack(spacing: 6) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.green)
-                                .font(.caption)
-                            Text("Applied to all \(appliedCount) images")
-                                .font(.caption)
-                                .foregroundStyle(Color.detailText)
-                        }
-                        .padding(.vertical, 4)
-                        .padding(.horizontal, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.green.opacity(0.1))
-                        )
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                    }
-                } else {
-                    HStack(spacing: 8) {
-                        TextField("e.g., \"processed\" or \"_v2\"", text: .constant(""))
-                            .textFieldStyle(.roundedBorder)
-                            .font(.subheadline)
-                            .disabled(true)
-                        
-                        Button("Apply to all") {}
-                            .disabled(true)
-                    }
+                        .foregroundStyle(Color.detailText)
+                        .monospacedDigit()
                 }
+                .padding(.horizontal, 16)
+                .frame(height: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+
+            if isExpanded {
+                let range = 0.1...max(1, Double(viewModel.measuredHeadroom)) * 2
+                ParameterSlider(title: "Value",
+                                position: binding(snappingWithin: (range.upperBound - range.lowerBound) * 0.005),
+                                range: range, value: binding(snappingWithin: 0), valueRange: range,
+                                format: "%.3f", footer: .note("Leave at 1 for a normal SDR image"))
+                    .disabled(!viewModel.isCurrentImageValid || viewModel.isAutoTuning)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
             }
         }
-        .padding(.horizontal)
     }
-    
-    private func applySuffixToAllImages(_ suffix: String) {
-        for image in viewModel.images {
-            image.settings.filenameSuffix = suffix
+
+    /// The slider snaps to 1, the default, which could hardly be hit otherwise.
+    private func binding(snappingWithin distance: Double) -> Binding<Double> {
+        Binding(get: { target }, set: {
+            settings.setTargetHeadroom(abs($0 - 1) <= distance ? 1 : Float($0))
+            viewModel.debouncedRefreshPreview()
+        })
+    }
+}
+
+// MARK: - Parameter Slider
+
+/// A slider with its name, its value in a field that can be typed in, and what its ends mean.
+private struct ParameterSlider: View {
+    enum Footer { case ends, note(String) }
+
+    let title: String
+    /// Slider position and range; `value` is what the field shows (another scale for the percentile).
+    let position: Binding<Double>
+    let range: ClosedRange<Double>
+    let value: Binding<Double>
+    let valueRange: ClosedRange<Double>
+    let format: String
+    let footer: Footer
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(title)
+                    .font(.callout)
+                Spacer()
+                ValueField(title: title, value: value, range: valueRange, format: format)
+            }
+            Slider(value: position, in: range) { Text(title) }
+                .labelsHidden()
+                .accessibilityValue(String(format: format, value.wrappedValue))
+            Group {
+                switch footer {
+                case .ends:
+                    HStack {
+                        Text("Brighter")
+                        Spacer()
+                        Text("Keeps highlights")
+                    }
+                case .note(let text):
+                    Text(text)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(Color.detailText)
         }
+    }
+}
+
+/// Numeric field: applies on Return or when it loses the focus, within `range`; anything that is not a
+/// number is put back. Accepts both a point and a comma. Return also gives the arrows and M back to
+/// the photos.
+private struct ValueField: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let format: String
+
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    private var formatted: String { String(format: format, value) }
+
+    var body: some View {
+        TextField(title, text: $text)
+            .textFieldStyle(.roundedBorder)
+            .controlSize(.small)
+            .multilineTextAlignment(.trailing)
+            .monospacedDigit()
+            .frame(width: 66)
+            .labelsHidden()
+            .focused($isFocused)
+            .onSubmit { isFocused = false }
+            .onExitCommand { text = formatted; isFocused = false }
+            .onChange(of: isFocused) { if !isFocused { apply() } }
+            .onAppear { text = formatted }
+            .onChange(of: formatted) { text = formatted }
+            .accessibilityLabel("\(title), exact value")
+    }
+
+    private func apply() {
+        guard text != formatted else { return }
+        let typed = text.replacingOccurrences(of: ",", with: ".")
+            .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: "%")))
+        if let number = Double(typed), number.isFinite {
+            value = min(max(number, range.lowerBound), range.upperBound)
+        }
+        text = formatted
     }
 }
 

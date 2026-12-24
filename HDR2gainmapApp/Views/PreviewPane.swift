@@ -18,8 +18,9 @@ struct PreviewPane: View {
         VStack(spacing: 0) {
             // Preview image area
             ZStack {
-                // Background always visible (not covered by overlay)
-                Color(nsColor: .textBackgroundColor)
+                // Around the photo: the same neutral dark gray in both appearances, so that it doesn't
+                // change how the tones are judged (white around them makes them look darker).
+                Color(white: 0x2b / 255.0)
                 
                 if showImageArea {
                     // Preview is available - with conditional overlay above
@@ -152,6 +153,7 @@ struct PreviewPane: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.colorScheme, .dark)   // messages shown on that gray
             
             // Row under the photo: its metadata, or the Reconstruction Error controls with that view.
             // Fixed height, so changing view never moves the photo.

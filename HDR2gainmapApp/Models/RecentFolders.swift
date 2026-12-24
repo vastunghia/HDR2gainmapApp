@@ -36,7 +36,9 @@ final class RecentFolders {
     /// Puts `url` at the top of the list. A folder that can't be bookmarked is left out.
     func note(_ url: URL) {
         guard let bookmark = try? url.bookmarkData(options: .withSecurityScope) else { return }
-        entries.removeAll { $0.path == url.path }
+        // Compared without symbolic links: the same folder can come in with two paths (/tmp, /private/tmp).
+        let resolved = url.resolvingSymlinksInPath().path
+        entries.removeAll { URL(fileURLWithPath: $0.path).resolvingSymlinksInPath().path == resolved }
         entries.insert(Entry(path: url.path, bookmark: bookmark), at: 0)
         entries = Array(entries.prefix(Self.maxCount))
         save()

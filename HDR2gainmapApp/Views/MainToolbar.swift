@@ -45,6 +45,8 @@ struct MainToolbar: ToolbarContent {
     private var exportItems: some View {
         Button("Export Image…") { viewModel.exportCurrentImage() }
             .disabled(!viewModel.isCurrentImageValid)
+        Button(viewModel.exportMarkedTitle) { viewModel.exportMarkedImages() }
+            .disabled(viewModel.markedImages.isEmpty)
         Button(viewModel.exportAllTitle) { viewModel.exportAllImages() }
         Divider()
         SettingsLink { Text("Export Settings…") }
@@ -89,7 +91,7 @@ private struct ExportButton<Items: View>: View {
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
-            .help("Export all the images, or change the export settings")
+            .help("Export the marked images or all of them, or change the export settings")
         }
         .accessibilityElement(children: .contain)   // else both take the last label
         .buttonStyle(.plain)

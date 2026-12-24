@@ -8,26 +8,8 @@ struct ThumbnailBar: View {
             ScrollView(.horizontal, showsIndicators: true) {
                 LazyHStack(spacing: 12) {
                     ForEach(viewModel.images) { image in
-                        let isSelected = viewModel.selectedImage?.id == image.id
-                        Button {
-                            viewModel.userSelect(image)
-                        } label: {
-                            ThumbnailCell(
-                                image: image,
-                                isSelected: isSelected,
-                                isCached: viewModel.warmImageIDs.contains(image.id)
-                            )
-                            .contentShape(Rectangle())
-                            .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 6))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(image.fileName)
-                        .accessibilityValue(Self.status(of: image))
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                        .accessibilityAction(named: image.isMarked ? "Unmark" : "Mark as Ready for Export") {
-                            image.isMarked.toggle()
-                        }
-                        .id(image.id)
+                        ThumbnailItem(image: image, viewModel: viewModel)
+                            .id(image.id)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -43,9 +25,79 @@ struct ThumbnailBar: View {
         }
         .background(Color(nsColor: .controlBackgroundColor))
     }
+}
 
-    /// The badges in words, for VoiceOver ("in memory" is left out: it is about speed, not the photo).
-    private static func status(of image: HDRImage) -> String {
+// MARK: - Thumbnail Item
+
+/// One photo of the bar: click to select it, click its circle to mark it, secondary click for its menu.
+private struct ThumbnailItem: View {
+    let image: HDRImage
+    let viewModel: MainViewModel
+    @State private var isHovered = false
+
+    private var isSelected: Bool { viewModel.selectedImage?.id == image.id }
+
+    var body: some View {
+        Button {
+            viewModel.userSelect(image)
+        } label: {
+            ThumbnailCell(image: image, isSelected: isSelected)
+                .contentShape(Rectangle())
+                .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(image.fileName)
+        .accessibilityValue(status)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityAction(named: markTitle) { image.isMarked.toggle() }
+        .overlay(alignment: .topLeading) {
+            if image.isMarked || isHovered { markButton }
+        }
+        .onHover { isHovered = $0 }
+        .contextMenu { menuItems }
+        .animation(.easeInOut(duration: 0.15), value: isHovered)
+        .animation(.easeInOut(duration: 0.2), value: image.isMarked)
+    }
+
+    private var markTitle: String { image.isMarked ? "Unmark Image" : "Mark Image" }
+
+    /// "Ready for export" flag: always there on a marked photo, on hover on the others.
+    private var markButton: some View {
+        Button { image.isMarked.toggle() } label: {
+            Image(systemName: image.isMarked ? "checkmark.circle.fill" : "circle")
+                .font(.callout)
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, .green)
+                .background(Circle().fill(.black.opacity(image.isMarked ? 0 : 0.45)))
+                .shadow(color: .black.opacity(0.4), radius: 1, y: 0.5)
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .help(image.isMarked ? "Marked as ready for export (M)" : "Mark as ready for export (M)")
+        .accessibilityHidden(true)   // an action of the thumbnail
+        .transition(.opacity)
+    }
+
+    @ViewBuilder
+    private var menuItems: some View {
+        Group {
+            Button(markTitle) { image.isMarked.toggle() }
+            Divider()
+            Button("Auto Source Headroom") { viewModel.autoTuneImage(image) }
+                .disabled(viewModel.isAutoTuning)
+            Button("Reset to Defaults") { viewModel.resetToDefaults(image) }
+                .disabled(viewModel.isAutoTuning || !image.settings.isModifiedFromDefaults)
+            Divider()
+            Button("Export Image…") { viewModel.exportImage(image) }
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([image.url]) }
+        }
+        .disabled(!viewModel.acceptsCommands)
+    }
+
+    /// The badges in words, for VoiceOver.
+    private var status: String {
         var parts: [String] = []
         if image.isMarked { parts.append("Ready for export") }
         if image.settings.isModifiedFromDefaults { parts.append("Tone-mapping parameters changed") }
@@ -58,7 +110,6 @@ struct ThumbnailBar: View {
 struct ThumbnailCell: View {
     let image: HDRImage
     let isSelected: Bool
-    let isCached: Bool
 
     // Outer container: 120×80 for landscape/square, 80×120 for portrait.
     private func containerSize(for thumbnail: NSImage?) -> CGSize {
@@ -103,32 +154,6 @@ struct ThumbnailCell: View {
                 RoundedRectangle(cornerRadius: 6)
                     .strokeBorder(isSelected ? Color.accentColor : Color.clear, lineWidth: 3)
             )
-            // "In memory" badge: this image will load quickly (no disk read).
-            .overlay(alignment: .topTrailing) {
-                if isCached {
-                    Image(systemName: "bolt.fill")
-                        .font(.caption2)
-                        .foregroundStyle(.yellow)
-                        .padding(3)
-                        .background(Circle().fill(.black.opacity(0.55)))
-                        .padding(4)
-                        .transition(.opacity)
-                        .help("In memory — loads quickly")
-                }
-            }
-            // "Ready for export" flag (toggled with the M key).
-            .overlay(alignment: .topLeading) {
-                if image.isMarked {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.callout)
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, .green)
-                        .shadow(color: .black.opacity(0.4), radius: 1, y: 0.5)
-                        .padding(4)
-                        .transition(.opacity)
-                        .help("Marked as ready for export (press M to toggle)")
-                }
-            }
             // "Tone-mapping parameters modified" badge: tone-mapping differs from the defaults.
             .overlay(alignment: .bottomLeading) {
                 if image.settings.isModifiedFromDefaults {
@@ -143,8 +168,6 @@ struct ThumbnailCell: View {
                         .help("Tone-mapping parameters changed from defaults")
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: isCached)
-            .animation(.easeInOut(duration: 0.2), value: image.isMarked)
             .animation(.easeInOut(duration: 0.2), value: image.settings.isModifiedFromDefaults)
             
             // Filename: keep the label width aligned with the outer container.

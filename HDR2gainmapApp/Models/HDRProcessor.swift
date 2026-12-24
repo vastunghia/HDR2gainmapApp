@@ -2080,13 +2080,6 @@ class HDRProcessor {
         return Self.rawDataCache.object(forKey: key)
     }
 
-    /// Whether the image's pixel data is currently resident in memory (source decode or linear CIImage).
-    /// Used by the UI to flag thumbnails that will load quickly (no disk read).
-    nonisolated func isLoaded(url: URL) -> Bool {
-        let key = url as NSURL
-        return Self.rawDataCache.object(forKey: key) != nil || hdrCache.object(forKey: key) != nil
-    }
-    
     // MARK: - Source transparency
 
     /// Below this alpha a pixel counts as transparent: half an 8-bit step short of opaque, so rounding

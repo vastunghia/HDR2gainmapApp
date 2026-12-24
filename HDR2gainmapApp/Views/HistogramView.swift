@@ -14,118 +14,93 @@ struct HistogramView: View {
     let availableHeight: CGFloat
 
     /// Height of each histogram: a third of its width, less in a short window or a very wide panel, so
-    /// that the controls below keep about half of the column. Fixed (not left to the layout), so the
-    /// histograms don't change size when the text around them does.
+    /// that the controls below keep their room.
     private var canvasHeight: CGFloat {
-        min((panelWidth - 24) / 3, max(60, (availableHeight * 0.5 - 200) / 2))
+        min((panelWidth - 32) / 3, max(60, (availableHeight - 370) / 2))
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Header bar.
-            HStack {
-                Text("Histograms")
-                    .font(.headline)
-                Spacer()
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Color(nsColor: .controlBackgroundColor))
-            
-            Divider()
-            
-            // Two panels: HDR input and SDR output.
-            VStack(spacing: 0) {
-                // HDR input histogram.
-                HistogramPanel(
-                    title: "HDR Input",
-                    viewModel: viewModel,
-                    canvasHeight: canvasHeight
-                )
-
-                Divider()
-
-                // SDR output histogram.
-                HistogramPanelSDR(
-                    title: "Tonemapped SDR",
-                    viewModel: viewModel,
-                    canvasHeight: canvasHeight
-                )
-
-                Divider()
-
-                // Clipped pixels toggle and stats
-                if let selectedImage = viewModel.selectedImage {
-                    VStack(alignment: .leading, spacing: 8) {
-                        // Clipped-pixel overlay opacity: 0 = hidden, 1 = fully opaque.
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack {
-                                Text("Clipped Pixel Overlay Opacity")
-                                    .font(.caption)
-                                Spacer()
-                                Text("\(Int((selectedImage.settings.overlayOpacity * 100).rounded()))%")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.detailText)
-                                    .monospacedDigit()
-                            }
-                            Slider(value: Binding(
-                                get: { Double(selectedImage.settings.overlayOpacity) },
-                                set: {
-                                    selectedImage.settings.overlayOpacity = Float($0)
-                                    viewModel.debouncedRefreshOverlayOnly()
-                                }
-                            ), in: 0...1) { Text("Clipped Pixel Overlay Opacity") }
-                                .labelsHidden()
-                                .accessibilityValue("\(Int((selectedImage.settings.overlayOpacity * 100).rounded()))%")
-                        }
-                        // The clipping overlay applies only to the SDR tone-mapped view.
-                        .disabled(!viewModel.isCurrentImageValid || viewModel.previewMode != .sdrTonemapped)
-                        
-                        // Legend button
-                        Button(action: {
-                            viewModel.showLegendWindow.toggle()
-                        }) {
-                            Label("Show legend & stats", systemImage: "info.circle")
-                                .font(.caption)
-                        }
-                        .buttonStyle(.link)
-                        .disabled(!viewModel.isCurrentImageValid || viewModel.detailedClippingStats == nil)
-                        
-                        // Clipping statistics
-                        Group {
-                            if viewModel.isCurrentImageValid, let stats = viewModel.clippingStats, stats.total > 0 {
-                                let pct = (Double(stats.clipped) / Double(stats.total)) * 100.0
-                                HStack(spacing: 6) {
-                                    Text("Clipped pixels (maxRGB):")
-                                        .foregroundStyle(Color.detailText)
-                                    Text("\(stats.clipped.formatted()) (\(formatPercentTwoSig(pct)))")
-                                        .fontWeight(.medium)
-                                        .monospacedDigit()
-                                    Spacer()
-                                }
-                                .lineLimit(1)
-                                .font(.caption)
-                                .transition(.opacity)
-                            } else {
-                                HStack(spacing: 6) {
-                                    Text("Clipped pixels (maxRGB): – (–)")
-                                        .foregroundStyle(Color.detailText)
-                                    Spacer()
-                                }
-                                .lineLimit(1)
-                                .font(.caption)
-                                .transition(.opacity)
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    .background(Color(nsColor: .windowBackgroundColor))  // Standard background
-                }
+        VStack(spacing: 10) {
+            HistogramPanel(title: "HDR Input", detail: peakText, viewModel: viewModel, canvasHeight: canvasHeight)
+            HistogramPanelSDR(title: "Tonemapped SDR", detail: clippedText, viewModel: viewModel,
+                              canvasHeight: canvasHeight)
+            if let selectedImage = viewModel.selectedImage {
+                overlayRow(for: selectedImage)
             }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
         .frame(width: panelWidth)
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    /// The two numbers the histograms are read for.
+    private var peakText: String {
+        guard viewModel.isCurrentImageValid, viewModel.hdrHistogram != nil else { return "" }
+        return String(format: "Peak %.1f stops", log2(max(viewModel.measuredHeadroomRaw, 1)))
+    }
+    private var clippedText: String {
+        guard viewModel.isCurrentImageValid, let s = viewModel.clippingStats, s.total > 0 else { return "" }
+        return "\(formatPercentTwoSig(Double(s.clipped) / Double(s.total) * 100)) clipped"
+    }
+
+    /// Opacity of the clipped pixels painted on the photo (0 = hidden), and their legend.
+    private func overlayRow(for image: HDRImage) -> some View {
+        let percent = "\(Int((image.settings.overlayOpacity * 100).rounded()))%"
+        return HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                Text("Clipping Overlay")
+                Slider(value: Binding(
+                    get: { Double(image.settings.overlayOpacity) },
+                    set: {
+                        image.settings.overlayOpacity = Float($0)
+                        viewModel.debouncedRefreshOverlayOnly()
+                    }
+                ), in: 0...1) { Text("Clipping Overlay Opacity") }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityValue(percent)
+                Text(percent)
+                    .foregroundStyle(Color.detailText)
+                    .monospacedDigit()
+                    .frame(width: 34, alignment: .trailing)
+            }
+            // It is painted on the SDR view only.
+            .disabled(!viewModel.isCurrentImageValid || viewModel.previewMode != .sdrTonemapped)
+            .help("How strongly the clipped pixels are painted on the SDR view")
+
+            Button {
+                viewModel.showLegendWindow.toggle()
+            } label: {
+                Image(systemName: "info.circle")
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .disabled(!viewModel.canToggleLegend)
+            .accessibilityLabel("Clipping Legend")
+            .help("Show what the colors mean, and how many pixels are clipped")
+        }
+        .font(.callout)
+    }
+}
+
+/// Title row of a histogram: its name and the number it is read for.
+private struct HistogramHeader: View {
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack {
+            Text(title).fontWeight(.semibold)
+            Spacer()
+            Text(detail)
+                .foregroundStyle(Color.detailText)
+                .monospacedDigit()
+                .accessibilityHidden(true)   // the histogram reads it
+        }
+        .font(.subheadline)
+        .lineLimit(1)
     }
 }
 
@@ -133,21 +108,13 @@ struct HistogramView: View {
 
 struct HistogramPanel: View {
     let title: String
+    let detail: String
     let viewModel: MainViewModel
     let canvasHeight: CGFloat
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // Panel title.
-            HStack {
-                Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundStyle(Color.detailText)
-                Spacer()
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
+        VStack(alignment: .leading, spacing: 5) {
+            HistogramHeader(title: title, detail: detail)
             
             // Histogram canvas.
             ZStack {
@@ -194,10 +161,7 @@ struct HistogramPanel: View {
             .frame(maxWidth: .infinity)
             .frame(height: canvasHeight)
             .clipShape(RoundedRectangle(cornerRadius: 6))
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 
@@ -205,20 +169,13 @@ struct HistogramPanel: View {
 
 struct HistogramPanelSDR: View {
     let title: String
+    let detail: String
     let viewModel: MainViewModel
     let canvasHeight: CGFloat
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title)
-                    .font(.subheadline)
-                    .fontWeight(.medium)
-                    .foregroundStyle(Color.detailText)
-                Spacer()
-            }
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
+        VStack(alignment: .leading, spacing: 5) {
+            HistogramHeader(title: title, detail: detail)
             
             ZStack {
                 Color(red: 0x11/255.0, green: 0x13/255.0, blue: 0x14/255.0)
@@ -262,10 +219,7 @@ struct HistogramPanelSDR: View {
             .frame(maxWidth: .infinity)
             .frame(height: canvasHeight)
             .clipShape(RoundedRectangle(cornerRadius: 6))
-            .padding(.horizontal, 12)
-            .padding(.bottom, 8)
         }
-        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 

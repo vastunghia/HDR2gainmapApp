@@ -121,8 +121,8 @@ struct TonemapHelpView: View {
                     brighter base with more clipping.
 
                     The value Auto finds is written into the currently active method's parameter, so \
-                    you can keep fine-tuning from there. **Auto all** runs the same search on every \
-                    loaded image.
+                    you can keep fine-tuning from there. **Auto for All Images**, in the menu of its \
+                    arrow, runs the same search on every loaded image.
                     """
                 )
             }

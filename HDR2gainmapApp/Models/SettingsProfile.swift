@@ -2,7 +2,7 @@ import Foundation
 
 /// Serializable "development profile" for a folder of HDR images: the source folder,
 /// the producing app version, and — only for images that carry something (non-default
-/// tone-mapping, the "ready for export" mark, or a filename suffix) — their per-image state.
+/// tone-mapping or the "ready for export" mark) — their per-image state.
 /// Images left at default are omitted entirely, so the file stays sparse.
 ///
 /// The same format serves the user-saved profiles (Save / Open Tone-Mapping Parameters) and the
@@ -45,7 +45,8 @@ struct ImageSettingsEntry: Codable {
     /// User "ready for export" flag. Optional & omitted when nil (backward compatible: older
     /// profiles without this field decode as nil → unmarked).
     var isMarked: Bool? = nil
-    /// Per-image filename suffix for the exported HEIC; omitted when empty.
+    /// Read from files written up to 2.3.0, never written: the suffix is now one per folder
+    /// (`SettingsProfile.exportSuffix`).
     var filenameSuffix: String? = nil
     /// Fingerprint of the source file when this entry was written (size in bytes, modification time
     /// in seconds since 1970). The autosave restore skips an entry whose file no longer matches —
@@ -67,7 +68,16 @@ struct SettingsProfile: Codable {
     var exportedAt: Date
     var folderPath: String
     var folderName: String
+    /// Filename suffix last used to export several images of this folder; omitted when empty.
+    var exportSuffix: String? = nil
     var images: [ImageSettingsEntry]
+
+    /// `exportSuffix`, or the one suffix all the entries of an older file share.
+    var effectiveExportSuffix: String {
+        if let exportSuffix { return exportSuffix }
+        let perImage = Set(images.map { $0.filenameSuffix ?? "" })
+        return perImage.count == 1 ? perImage.first! : ""
+    }
 }
 
 // MARK: - ProcessingSettings <-> DTO bridging
@@ -75,11 +85,6 @@ struct SettingsProfile: Codable {
 extension ProcessingSettings {
     /// Builds a sparse DTO containing only the core fields that differ from the defaults.
     /// Returns `nil` when everything is at default, so callers can omit the image entirely.
-    ///
-    /// Note: `resetDefaults(measuredHeadroom:)` writes concrete values into
-    /// `directSourceHeadroom`/`targetHeadroom`, so an image the user explicitly "reset" is
-    /// reported as non-default and will be persisted. This is harmless over-storage; the
-    /// concrete values are simply re-applied on import.
     func makeCoreDTO() -> CoreSettingsDTO? {
         var dto = CoreSettingsDTO()
 

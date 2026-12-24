@@ -1,213 +1,112 @@
 import SwiftUI
+import AppKit
 
+/// Shown when an export ends: how many images were written and where, and only the ones that need
+/// attention, each with its reason.
 struct ExportSummaryView: View {
     let results: ExportResults
     @Environment(\.dismiss) private var dismiss
-    
+
     var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            VStack(spacing: 12) {
-                Image(systemName: results.cancelled ? "stop.circle.fill"
-                      : (results.failedCount == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"))
-                    .font(.system(size: 60))
-                    .foregroundStyle(results.cancelled ? .orange
-                                     : (results.failedCount == 0 ? .green : .orange))
-
-                Text(results.cancelled ? "Export Cancelled" : "Export Complete")
-                    .font(.title)
-                    .fontWeight(.bold)
-            }
-            .padding(.top, 30)
-            .padding(.bottom, 20)
-            
-            Divider()
-            
-            // Summary stats
-            VStack(spacing: 16) {
-                StatRow(label: "Total", value: "\(results.total)")
-                StatRow(label: "Succeeded", value: "\(results.successCount)")
-                if results.skippedCount > 0 {
-                    StatRow(label: "Skipped", value: "\(results.skippedCount)")
-                }
-                if results.failedCount > 0 {
-                    StatRow(label: "Failed", value: "\(results.failedCount)")
-                }
-                if results.cancelled && results.notProcessedCount > 0 {
-                    StatRow(label: "Not processed", value: "\(results.notProcessedCount)")
-                }
-            }
-            .padding(.vertical, 20)
-            
-            // Skipped files list
-            if !results.skipped.isEmpty {
-                Divider()
-                
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Skipped Files (Invalid HDR):")
-                        .font(.headline)
-                    
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(results.skipped, id: \.self) { fileName in
-                                HStack {
-                                    Image(systemName: "forward.fill")
-                                        .foregroundStyle(.orange)
-                                        .font(.caption)
-                                    Text(fileName)
-                                        .font(.subheadline)
-                                }
-                                .padding(.vertical, 4)
-                                
-                                if fileName != results.skipped.last {
-                                    Divider()
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxHeight: 150)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-                .background(Color.orange.opacity(0.05))
-            }
-            
-            // Files whose transparent areas became black
-            if !results.flattened.isEmpty {
-                Divider()
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Transparent Areas Exported as Black:")
-                        .font(.headline)
-
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(results.flattened, id: \.self) { fileName in
-                                Label {
-                                    Text(fileName)
-                                } icon: {
-                                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                                }
-                                .font(.subheadline)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 100)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-                .background(Color.orange.opacity(0.05))
-            }
-
-            // Failed files list
-            if !results.failed.isEmpty {
-                Divider()
-                
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Failed Files:")
-                        .font(.headline)
-                    
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(results.failed, id: \.fileName) { failure in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(failure.fileName)
-                                        .font(.subheadline)
-                                        .fontWeight(.medium)
-                                    Text(failure.reason)
-                                        .font(.caption)
-                                        .foregroundStyle(Color.detailText)
-                                }
-                                .padding(.vertical, 4)
-                                
-                                if failure.fileName != results.failed.last?.fileName {
-                                    Divider()
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxHeight: 200)
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-                .background(Color.red.opacity(0.05))
-            }
-            
-            // Succeeded files list (only if few)
-            if !results.succeeded.isEmpty && results.successCount <= 5 {
-                Divider()
-                
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Succeeded Files:")
-                        .font(.headline)
-                    
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(results.succeeded, id: \.self) { fileName in
-                            HStack {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(.green)
-                                    .font(.caption)
-                                Text(fileName)
-                                    .font(.subheadline)
-                            }
-                        }
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol.name)
+                    .font(.system(size: 30))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(symbol.mark, symbol.color)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.title3.weight(.semibold))
+                    if let folder = results.exported.first?.deletingLastPathComponent().lastPathComponent {
+                        Text("Saved in “\(folder)”")
+                            .font(.callout)
+                            .foregroundStyle(Color.detailText)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-                .background(Color.green.opacity(0.05))
+                .fixedSize(horizontal: false, vertical: true)
             }
-            
-            Divider()
-            
-            // Close button
-            Button(action: {
-                dismiss()
-            }) {
-                Text("Close")
-                    .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+
+            if !results.issues.isEmpty { issueList }
+
+            HStack {
+                Spacer()
+                if !results.exported.isEmpty {
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting(results.exported)
+                        dismiss()
+                    }
+                }
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.defaultAction)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .padding(20)
         }
-        .frame(width: 500)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .padding(20)
+        .frame(width: results.issues.isEmpty ? 420 : 480)
+        .onExitCommand { dismiss() }
     }
-}
 
-// MARK: - Stat Row
-
-struct StatRow: View {
-    let label: String
-    let value: String
-    
-    var body: some View {
-        HStack {
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(Color.detailText)
-            Spacer()
-            Text(value)
-                .font(.title3)
-                .fontWeight(.semibold)
-                .monospacedDigit()
+    private var title: String {
+        let done = results.exported.count, total = results.total
+        let count: String
+        if done == 0 {
+            count = total == 1 ? "Image not exported" : "No images exported"
+        } else if done == total {
+            count = done == 1 ? "Image exported" : "\(done) images exported"
+        } else {
+            count = "\(done) of \(total) images exported"
         }
-        .padding(.horizontal, 20)
-        .accessibilityElement(children: .combine)
+        return results.cancelled ? "Export stopped: \(count.prefix(1).lowercased() + count.dropFirst())" : count
+    }
+
+    private var symbol: (name: String, mark: Color, color: Color) {
+        results.issues.isEmpty && !results.cancelled
+            ? ("checkmark.circle.fill", .white, .green)
+            : ("exclamationmark.triangle.fill", .black, .orange)
+    }
+
+    /// As tall as its content, up to about five images; then it scrolls.
+    private var issueList: some View {
+        ViewThatFits(in: .vertical) {
+            issueRows
+            ScrollView { issueRows }
+        }
+        .frame(maxHeight: 280)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(RoundedRectangle(cornerRadius: 7).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color(nsColor: .separatorColor)))
+    }
+
+    private var issueRows: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(results.issues) { issue in
+                if issue.id != results.issues.first?.id { Divider() }
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(issue.fileName).fontWeight(.medium)
+                        Text(issue.reason)
+                            .font(.callout)
+                            .foregroundStyle(Color.detailText)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
 
 #Preview {
     ExportSummaryView(results: ExportResults(
-        total: 10,
-        succeeded: ["image1.png", "image2.png", "image3.png"],
-        failed: [
-            ("image4.png", "Invalid colorspace"),
-            ("image5.png", "Gain map extraction failed")
-        ],
-        skipped: ["image6.png", "image7.png"]
+        total: 4,
+        exported: [URL(fileURLWithPath: "/tmp/Oman/a.heic")],
+        issues: [.init(fileName: "b.png", reason: "Not exported: it is not an HDR image (PQ or HLG).")]
     ))
 }

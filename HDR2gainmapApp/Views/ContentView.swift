@@ -124,9 +124,6 @@ struct MainInterfaceView: View {
     private let minRightPanelWidth: CGFloat = 300
     private let maxRightPanelWidth: CGFloat = 600
 
-    // "Do not show again" of the comparison help (shown by `toggleComparison`).
-    @AppStorage(MainViewModel.hideComparisonHelpKey) private var hideComparisonHelp = false
-
     /// Mirror the export preferences. The gain-map–dependent previews ("Gain Map" / "Final Output")
     /// depend on both the mono/RGB kind and the gain-map resolution, so changing either in Settings
     /// must re-render them.
@@ -158,9 +155,6 @@ struct MainInterfaceView: View {
                     // Thumbnail bar (bottom).
                     ThumbnailBar(viewModel: viewModel)
                         .frame(height: 140)
-                }
-                .sheet(isPresented: $viewModel.showComparisonHelp) {
-                    ComparisonHelpView(dontShowAgain: $hideComparisonHelp)
                 }
 
                 // Draggable divider

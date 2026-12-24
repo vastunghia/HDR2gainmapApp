@@ -17,10 +17,6 @@ class MainViewModel {
     // and as the default location of the folder picker on import).
     private(set) var inputFolderURL: URL?
 
-    // IDs of images whose pixel data is currently resident in cache (drives the "bolt" thumbnail
-    // badge). Refreshed by a lightweight poll + after each selection.
-    private(set) var warmImageIDs: Set<UUID> = []
-    
     // Currently selected image
     var selectedImage: HDRImage? {
         didSet { refreshMeasuredHeadroom() }
@@ -107,8 +103,7 @@ class MainViewModel {
 
     /// False while something covers the window: they are outside it, so they must be turned off here.
     var acceptsCommands: Bool {
-        !images.isEmpty && !isExporting && !showExportSummary && !showComparisonHelp
-            && !showAutoTuneConfirmation && !showError
+        !images.isEmpty && !isExporting && !showExportSummary && !showAutoTuneConfirmation && !showError
     }
     var canEditCurrentImage: Bool { acceptsCommands && isCurrentImageValid }
     var canChangeView: Bool { canEditCurrentImage }
@@ -119,11 +114,25 @@ class MainViewModel {
         images.count > 1 ? "Export All \(images.count) Images…" : "Export All Images…"
     }
 
-    /// Back to the default tone-mapping parameters for the selected image.
+    var markedImages: [HDRImage] { images.filter(\.isMarked) }
+    var exportMarkedTitle: String {
+        switch markedImages.count {
+        case 0: return "Export Marked Images…"
+        case 1: return "Export 1 Marked Image…"
+        case let n: return "Export \(n) Marked Images…"
+        }
+    }
+
+    /// Back to the default tone-mapping parameters.
+    func resetToDefaults(_ image: HDRImage) {
+        image.settings.resetDefaults()
+        if image.id == selectedImage?.id {
+            autoTuneNote = nil
+            debouncedRefreshPreview()
+        }
+    }
     func resetSelectedImageToDefaults() {
-        guard let image = selectedImage else { return }
-        image.settings.resetDefaults(measuredHeadroom: max(1.0, measuredHeadroom))
-        debouncedRefreshPreview()
+        if let selectedImage { resetToDefaults(selectedImage) }
     }
 
     /// Toggles the "ready for export" flag on the selected image (M key).
@@ -148,15 +157,11 @@ class MainViewModel {
         if isComparison { setComparison(false) } else { handlePreviewModeChange() }
     }
 
-    /// Compare on / off from the toolbar or the menu; explains itself the first times.
+    /// Compare on / off from the toolbar or the menu.
     func toggleComparison(_ on: Bool) {
         guard on != isComparison else { return }
         setComparison(on)
-        if on && !UserDefaults.standard.bool(forKey: Self.hideComparisonHelpKey) { showComparisonHelp = true }
     }
-
-    static let hideComparisonHelpKey = "hideComparisonHelp"
-    var showComparisonHelp = false
 
     /// Assigns a view to the left or right side (menus on the image) and regenerates just that side.
     func assignComparison(_ mode: PreviewMode, toLeft: Bool) {
@@ -278,8 +283,6 @@ class MainViewModel {
     // Background pre-load of the images adjacent to the current selection.
     private var prefetchTask: Task<Void, Never>?
 
-    // Periodic poll that keeps `warmImageIDs` in sync with the cache (catches evictions too).
-    private var cacheStatusTask: Task<Void, Never>?
     
     // Errors (and informational notices, which set `errorTitle`; it reverts to "Error" when the
     // alert is dismissed — see ContentView).
@@ -432,6 +435,7 @@ class MainViewModel {
             RecentFolders.shared.note(folderURL)
             self.previewStates.removeAll() // drop any prior folder's per-image preview view-states
             self.autosaveCarryOver = []
+            self.exportSuffix = ""
 
             let imagesByName = Dictionary(
                 self.images.map { ($0.url.lastPathComponent, $0) },
@@ -449,6 +453,7 @@ class MainViewModel {
                         missing.append(entry.fileName)
                     }
                 }
+                exportSuffix = profile.effectiveExportSuffix
                 scheduleAutosave()   // the folder's autosave now mirrors the opened profile
             } else if let saved = SettingsAutosave.load(forFolder: folderURL) {
                 // The folder's autosave: restore it, except onto files that changed since (their
@@ -466,6 +471,7 @@ class MainViewModel {
                     }
                     apply(entry, to: image)
                 }
+                exportSuffix = saved.effectiveExportSuffix
                 if !changed.isEmpty { scheduleAutosave() }   // forget the stale entries
             }
             observeForAutosave()
@@ -487,7 +493,6 @@ class MainViewModel {
             }
 
             // Keep the thumbnail cache badges in sync from now on.
-            startCacheStatusPolling()
 
             // Auto-select the first image.
             if let firstImage = self.images.first {
@@ -589,9 +594,6 @@ class MainViewModel {
         // Now that the foreground work is done, warm the neighbors in the background.
         schedulePrefetch(around: image)
 
-        // Reflect the freshly-cached image (and any evictions) in the thumbnail badges.
-        refreshCacheStatus()
-
         // Debug: Print cache stats
         // processor.printCacheStats()
 
@@ -625,31 +627,6 @@ class MainViewModel {
     func advanceSelection(by offset: Int) {
         guard canAdvanceSelection(by: offset), let idx = selectedIndex else { return }
         userSelect(images[idx + offset])
-    }
-
-    // MARK: - Cache status (thumbnail "bolt" badge)
-
-    /// Recomputes which images are resident in cache and publishes the result only when it changes
-    /// (so stable state causes no thumbnail redraws).
-    func refreshCacheStatus() {
-        var warm = Set<UUID>()
-        for img in images where processor.isLoaded(url: img.url) {
-            warm.insert(img.id)
-        }
-        if warm != warmImageIDs {
-            warmImageIDs = warm
-        }
-    }
-
-    /// Starts a lightweight poll that keeps `warmImageIDs` current, including cache evictions.
-    private func startCacheStatusPolling() {
-        cacheStatusTask?.cancel()
-        cacheStatusTask = Task { [weak self] in
-            while !Task.isCancelled {
-                self?.refreshCacheStatus()
-                try? await Task.sleep(for: .seconds(1.0))
-            }
-        }
     }
 
     /// Pre-warms the caches (headroom, percentile CDF, preview) for the images adjacent
@@ -1106,16 +1083,16 @@ class MainViewModel {
     }
 
     /// Re-arms a one-shot observation of everything the autosave persists — each image's
-    /// tone-mapping parameters, "ready for export" mark and filename suffix (not the overlay
-    /// opacity, a display preference) — so ANY change, wherever it comes from (sliders, Reset,
-    /// Auto / Auto all, the M key, Apply to all…), schedules a save.
+    /// tone-mapping parameters and "ready for export" mark, and the folder's export suffix (not the
+    /// overlay opacity, a display preference) — so ANY change, wherever it comes from (sliders, Reset,
+    /// Auto, the M key…), schedules a save.
     private func observeForAutosave() {
         withObservationTracking {
             for image in images {
                 _ = image.isMarked
                 _ = image.settings.makeCoreDTO()
-                _ = image.settings.filenameSuffix
             }
+            _ = exportSuffix
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.scheduleAutosave()
@@ -1145,7 +1122,7 @@ class MainViewModel {
         autosaveTask = nil
         guard let folder = inputFolderURL else { return }
         let entries = images.compactMap(settingsEntry(for:)) + autosaveCarryOver
-        guard !entries.isEmpty else {
+        guard !entries.isEmpty || !exportSuffix.isEmpty else {
             SettingsAutosave.remove(forFolder: folder)   // all at defaults: nothing to remember
             return
         }
@@ -1163,16 +1140,14 @@ class MainViewModel {
     // MARK: - Settings Profile (save / open, and the autosave's format)
 
     /// The persisted state of `image` — or nil when there is nothing to persist (default parameters,
-    /// unmarked, no suffix). Carries the source file's fingerprint (see `SourceFingerprint`).
+    /// unmarked). Carries the source file's fingerprint (see `SourceFingerprint`).
     private func settingsEntry(for image: HDRImage) -> ImageSettingsEntry? {
         let dto = image.settings.makeCoreDTO()
-        let suffix = image.settings.filenameSuffix
-        guard dto != nil || image.isMarked || !suffix.isEmpty else { return nil }
+        guard dto != nil || image.isMarked else { return nil }
         let fingerprint = SourceFingerprint(url: image.url)
         return ImageSettingsEntry(fileName: image.url.lastPathComponent,
                                   settings: dto ?? CoreSettingsDTO(),
                                   isMarked: image.isMarked ? true : nil,
-                                  filenameSuffix: suffix.isEmpty ? nil : suffix,
                                   fileSize: fingerprint?.size,
                                   modifiedAt: fingerprint?.modifiedAt)
     }
@@ -1181,7 +1156,6 @@ class MainViewModel {
     private func apply(_ entry: ImageSettingsEntry, to image: HDRImage) {
         image.settings.applyCoreDTO(entry.settings)
         image.isMarked = entry.isMarked ?? false
-        if let suffix = entry.filenameSuffix { image.settings.filenameSuffix = suffix }
     }
 
     private func makeProfile(folder: URL, entries: [ImageSettingsEntry]) -> SettingsProfile {
@@ -1191,13 +1165,14 @@ class MainViewModel {
             exportedAt: Date(),
             folderPath: folder.path,
             folderName: folder.lastPathComponent,
+            exportSuffix: exportSuffix.isEmpty ? nil : exportSuffix,
             images: entries
         )
     }
 
     /// Saves the per-image tone-mapping parameters of the loaded folder to a JSON profile the user
     /// chooses — to share them or move them to another Mac (they are also autosaved, see above).
-    /// Only images that carry something (non-default parameters, a mark or a suffix) are included.
+    /// Only images that carry something (non-default parameters or a mark) are included.
     func exportSettingsProfile() {
         guard !images.isEmpty else { return }
 
@@ -1282,25 +1257,28 @@ class MainViewModel {
 
     // MARK: - Export
 
+    /// Filename suffix of the exports of several images; remembered with the folder (autosave, profiles).
+    var exportSuffix = ""
+
+    /// Output file name of each loaded image, with the current suffix.
+    private func outputNames() -> [UUID: String] {
+        let names = FilenameHelper.outputNames(for: images.map(\.url), suffix: exportSuffix)
+        return Dictionary(uniqueKeysWithValues: zip(images.map(\.id), names))
+    }
+
     /// Exports the currently selected image.
     func exportCurrentImage() {
-        guard let image = selectedImage else { return }
-        
+        if let selectedImage { exportImage(selectedImage) }
+    }
+
+    /// Exports one image; its name is chosen in the save panel.
+    func exportImage(_ image: HDRImage) {
         let panel = NSSavePanel()
-        
-        // Generate filename with suffix
-        let baseName = image.fileName
-        let suffix = image.settings.filenameSuffix
-        let defaultName = FilenameHelper.generateFilename(
-            baseName: baseName,
-            suffix: suffix,
-            extension: "heic"
-        )
-        
-        panel.nameFieldStringValue = defaultName
+        panel.nameFieldStringValue = outputNames()[image.id] ?? "\(image.fileName).heic"
         panel.allowedContentTypes = [UTType.heic]
         panel.message = "Choose export location"
-        
+        panel.prompt = "Export"
+
         panel.begin { [weak self] response in
             guard let self = self else { return }
             if response == .OK, let url = panel.url {
@@ -1308,30 +1286,50 @@ class MainViewModel {
                 // and honors a name the user edited in the panel. Reconstructing it from the folder
                 // + a regenerated filename would both lose the grant and ignore the edited name.
                 self.exportTask = Task {
-                    await self.performExport(images: [image],
-                                             outputFolder: url.deletingLastPathComponent(),
-                                             explicitOutputURLs: [url])
+                    await self.performExport(images: [image], outputURLs: [url])
                 }
             }
         }
     }
 
     /// Exports all loaded images.
-    func exportAllImages() {
-        guard !images.isEmpty else { return }
-        
+    func exportAllImages() { exportToFolder(images) }
+
+    /// Exports the images marked as ready.
+    func exportMarkedImages() { exportToFolder(markedImages) }
+
+    /// Exports `images` to a folder chosen in a panel, which also asks for the filename suffix.
+    private func exportToFolder(_ images: [HDRImage]) {
+        guard let first = images.first else { return }
+
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.message = "Choose output folder for all images"
-        
+        panel.message = images.count == 1 ? "Choose a folder for the exported image"
+                                          : "Choose a folder for the \(images.count) exported images"
+        panel.prompt = "Export"
+
+        let input = ExportPanelInput(suffix: exportSuffix)
+        let sources = self.images.map(\.url)
+        let accessory = NSHostingView(rootView: ExportPanelAccessory(input: input) { suffix in
+            // The name of the first image, as the export will write it.
+            let names = FilenameHelper.outputNames(for: sources, suffix: suffix)
+            return sources.firstIndex(of: first.url).map { names[$0] } ?? ""
+        })
+        accessory.frame.size = accessory.fittingSize
+        panel.accessoryView = accessory
+        panel.isAccessoryViewDisclosed = true
+
         panel.begin { [weak self] response in
-            guard let self = self else { return }
-            if response == .OK, let url = panel.url {
-                self.exportTask = Task {
-                    await self.performExport(images: self.images, outputFolder: url)
-                }
+            guard let self, response == .OK, let folder = panel.url else { return }
+            self.exportSuffix = input.suffix
+            let names = self.outputNames()
+            self.exportTask = Task {
+                await self.performExport(images: images, outputURLs: images.map {
+                    folder.appendingPathComponent(names[$0.id] ?? "\($0.fileName).heic")
+                })
             }
         }
     }
@@ -1349,24 +1347,14 @@ class MainViewModel {
 
     /// Performs export for a list of images. The heavy work runs off the main actor
     /// (`HDRProcessor.export`), so the UI stays responsive and Cancel takes effect promptly.
-    private func performExport(images: [HDRImage], outputFolder: URL, explicitOutputURLs: [URL]? = nil) async {
+    /// `outputURLs`: where each image goes, in the same order.
+    private func performExport(images: [HDRImage], outputURLs: [URL]) async {
         isExporting = true
         exportProgress = 0.0
         exportCurrentFile = ""
 
-        var succeeded: [String] = []
-        var failed: [(String, String)] = []
-        var skipped: [String] = []
-        var flattened: [String] = []
-        var cancelled = false
-
         let totalCount = images.count
-        guard totalCount > 0 else {
-            isExporting = false
-            exportResults = ExportResults(total: 0, succeeded: [], failed: [], skipped: [])
-            showExportSummary = true
-            return
-        }
+        var results = ExportResults(total: totalCount)
 
         // Snapshot everything the batch needs up front — each image's tone-mapping parameters and
         // output URL, plus the export preferences — since the UI stays live while it runs (Settings
@@ -1379,54 +1367,46 @@ class MainViewModel {
             var filename: String { outputURL.lastPathComponent }
         }
         let options = HDRProcessor.ExportOptions.fromUserDefaults()
-        let jobs: [Job] = images.enumerated().map { index, image in
-            // The exact URL chosen in the save panel when provided (single export: it carries the
-            // sandbox grant and honors a name edited in the panel); otherwise (batch to a folder) the
-            // base name + per-image suffix.
-            let outputURL: URL
-            if let explicit = explicitOutputURLs, index < explicit.count {
-                outputURL = explicit[index]
-            } else {
-                outputURL = outputFolder.appendingPathComponent(FilenameHelper.generateFilename(
-                    baseName: image.fileName, suffix: image.settings.filenameSuffix, extension: "heic"))
-            }
-            return Job(displayName: image.fileName,
-                       sourceName: image.url.lastPathComponent,
-                       params: processor.previewParams(url: image.url, settings: image.settings),
-                       outputURL: outputURL)
+        let jobs: [Job] = zip(images, outputURLs).map { image, outputURL in
+            Job(displayName: image.fileName,
+                sourceName: image.url.lastPathComponent,
+                params: processor.previewParams(url: image.url, settings: image.settings),
+                outputURL: outputURL)
         }
 
-        // Inputs that would produce the same output file (e.g. `photo.png` + `photo.tif` → `photo.heic`)
-        // would silently overwrite each other: export none of them, and say why.
+        // `FilenameHelper.outputNames` keeps the names apart; should two still be the same (a folder with
+        // `a.png`, `a.tif` and `a-png.png`), none of them is exported rather than one overwriting the other.
         let colliding = FilenameHelper.collidingNames(jobs.map(\.filename))
 
         jobLoop: for (index, job) in jobs.enumerated() {
-            if Task.isCancelled { cancelled = true; break }
+            if Task.isCancelled { results.cancelled = true; break }
             exportCurrentFile = job.displayName
 
             if colliding.contains(job.filename.lowercased()) {
                 let others = jobs
                     .filter { $0.filename.lowercased() == job.filename.lowercased() && $0.sourceName != job.sourceName }
                     .map(\.sourceName)
-                failed.append((job.sourceName,
-                               "Not exported: \(others.joined(separator: ", ")) would be saved under the same name, "
-                               + "\(job.filename). Give them different filename suffixes."))
+                results.issues.append(.init(fileName: job.sourceName,
+                                            reason: "Not exported: \(others.joined(separator: ", ")) would be saved "
+                                                + "under the same name, \(job.filename)."))
             } else {
-                // An input that isn't a valid HDR image throws before anything is written → skipped;
-                // anything else is a genuine failure. Either way an existing output file is left intact.
+                // An export that fails leaves an existing output file intact.
                 do {
                     try await processor.export(params: job.params, options: options, to: job.outputURL)
-                    succeeded.append(job.filename)
+                    results.exported.append(job.outputURL)
                     if await processor.transparentPixelFraction(url: job.params.url) > 0 {
-                        flattened.append(job.filename)
+                        results.issues.append(.init(fileName: job.filename,
+                                                    reason: "Exported, but its transparent areas are now black."))
                     }
                 } catch is CancellationError {
-                    cancelled = true
+                    results.cancelled = true
                     break jobLoop
-                } catch ProcessingError.cannotReadHDR, ProcessingError.invalidColorSpace(_) {
-                    skipped.append(job.displayName)
+                } catch ProcessingError.invalidColorSpace(_) {
+                    results.issues.append(.init(fileName: job.sourceName,
+                                                reason: "Not exported: it is not an HDR image (PQ or HLG)."))
                 } catch {
-                    failed.append((job.filename, error.localizedDescription))
+                    results.issues.append(.init(fileName: job.sourceName,
+                                                reason: "Not exported: \(error.localizedDescription)"))
                 }
             }
 
@@ -1435,14 +1415,7 @@ class MainViewModel {
 
         // Summary UI
         isExporting = false
-        exportResults = ExportResults(
-            total: totalCount,
-            succeeded: succeeded,
-            failed: failed,
-            skipped: skipped,
-            flattened: flattened,
-            cancelled: cancelled
-        )
+        exportResults = results
         showExportSummary = true
     }
     
@@ -1467,14 +1440,23 @@ class MainViewModel {
 
     /// "Auto" button: tune the currently selected image.
     func autoTuneSelectedImage() {
-        guard let image = selectedImage, isCurrentImageValid, !isExporting, !isAutoTuning else { return }
+        guard let image = selectedImage, isCurrentImageValid else { return }
+        autoTuneImage(image)
+    }
+
+    /// Tunes one image, selected or not (thumbnail menu).
+    func autoTuneImage(_ image: HDRImage) {
+        guard !isExporting, !isAutoTuning else { return }
         isAutoTuning = true
         autoTuneNote = nil
         autoTuneTask = Task {
             defer { isAutoTuning = false }
             do {
-                autoTuneNote = try await autoTune(image: image)
-                debouncedRefreshPreview()
+                let note = try await autoTune(image: image)
+                if image.id == selectedImage?.id {
+                    autoTuneNote = note
+                    debouncedRefreshPreview()
+                }
             } catch is CancellationError {
                 // user cancelled: nothing to report
             } catch {
@@ -1484,7 +1466,7 @@ class MainViewModel {
         }
     }
 
-    /// "Auto all" button: tune every loaded image. Asks for confirmation first when some images
+    /// "Auto for All Images": tune every loaded image. Asks for confirmation first when some images
     /// were already hand-tuned (the dialog then calls `startAutoTuneAll(includeModified:)`).
     func autoTuneAllImages() {
         guard !images.isEmpty, !isExporting, !isAutoTuning else { return }
@@ -1580,17 +1562,16 @@ class MainViewModel {
 // MARK: - Export Results
 
 struct ExportResults {
-    let total: Int
-    let succeeded: [String]
-    let failed: [(fileName: String, reason: String)]
-    let skipped: [String]
-    /// Exported files whose source had transparent areas, now black (a subset of `succeeded`).
-    var flattened: [String] = []
-    var cancelled: Bool = false
+    struct Issue: Identifiable {
+        let id = UUID()
+        let fileName: String
+        /// A full sentence that starts with whether the image was exported.
+        let reason: String
+    }
 
-    var successCount: Int { succeeded.count }
-    var failedCount: Int { failed.count }
-    var skippedCount: Int { skipped.count }
-    /// Images not reached because the batch was cancelled.
-    var notProcessedCount: Int { max(0, total - successCount - failedCount - skippedCount) }
+    let total: Int
+    var exported: [URL] = []
+    /// What needs attention: images not exported, or exported with a change.
+    var issues: [Issue] = []
+    var cancelled = false
 }
