@@ -1,7 +1,7 @@
 import SwiftUI
 import AppKit
 
-/// Native window hosting the in-app Help (rendered from the bundled `README.md`). Mirrors
+/// Native window hosting the in-app Help (rendered from the bundled `docs/GUIDE.md`). Mirrors
 /// `TonemapHelpWindowController`: a non-modal auxiliary window with static content (no view model).
 /// Kept alive across opens via a static reference, since the menu command is a value-type `Commands`.
 final class HelpWindowController: NSWindowController {

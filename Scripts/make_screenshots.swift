@@ -210,7 +210,7 @@ func settled(_ element: Element) -> CGImage {
     fail("the window keeps changing")
 }
 
-/// The images that show a photo are heavy, and the README is bundled in the app: they are made smaller.
+/// The images that show a photo are heavy, and the screenshots are bundled in the app: they are made smaller.
 func reduced(_ image: CGImage, width: Int = 1600) -> CGImage {
     guard image.width > width else { return image }
     let height = Int((Double(image.height) * Double(width) / Double(image.width)).rounded())

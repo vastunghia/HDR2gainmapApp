@@ -1,15 +1,15 @@
 import SwiftUI
 import AppKit
 
-/// In-app Help: renders the bundled `README.md` natively (no WebKit). The document is the single
+/// In-app Help: renders the bundled `docs/GUIDE.md` natively (no WebKit). The document is the single
 /// source of truth — it is copied into the app bundle at build time and parsed by
-/// `HelpMarkdownParser`. Decorative HTML (hero banner, badges) is stripped by the parser.
+/// `HelpMarkdownParser`.
 struct HelpView: View {
 
     private let blocks: [HelpBlock]
 
     init() {
-        if let url = Bundle.main.url(forResource: "README", withExtension: "md"),
+        if let url = Bundle.main.url(forResource: "GUIDE", withExtension: "md"),
            let text = try? String(contentsOf: url, encoding: .utf8) {
             blocks = HelpMarkdownParser.parse(text)
         } else {

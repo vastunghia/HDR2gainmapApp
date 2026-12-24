@@ -1,7 +1,7 @@
 import Foundation
 
-/// A parsed block of the in-app Help document (a small, README-tailored Markdown subset).
-/// The parser is intentionally line-based and handles only what `README.md` actually uses:
+/// A parsed block of the in-app Help document (a small Markdown subset).
+/// The parser is intentionally line-based and handles only what `docs/GUIDE.md` uses (no tables):
 /// headings, paragraphs, lists, fenced code, blockquotes, images, horizontal rules and
 /// `<details>` disclosure sections. Decorative HTML (the hero banner, shields.io badges,
 /// the download button) is stripped.
@@ -17,7 +17,7 @@ enum HelpBlock {
     case disclosure(title: String, blocks: [HelpBlock])
 }
 
-/// Line-based Markdown → `[HelpBlock]` parser scoped to the project README.
+/// Line-based Markdown → `[HelpBlock]` parser scoped to the user guide.
 enum HelpMarkdownParser {
 
     static func parse(_ markdown: String) -> [HelpBlock] {

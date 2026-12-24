@@ -46,8 +46,7 @@ class TonemapHelpWindowController: NSWindowController {
 }
 
 /// Static explanatory content for the tone-mapping parameters. Kept in sync with the
-/// "Understanding the tone-mapping controls" section of README.md (single source of truth for the
-/// prose).
+/// "Adjusting the SDR image" section of docs/GUIDE.md.
 struct TonemapHelpView: View {
 
     var body: some View {
@@ -59,70 +58,51 @@ struct TonemapHelpView: View {
                 Divider()
 
                 section(
-                    "Source Headroom & Target Headroom",
+                    "Source Headroom",
                     """
-                    Two parameters shape the whole result: **Source Headroom** and **Target \
-                    Headroom**. Everything else is just a way to set them.
+                    This is the main control: the brightness level that becomes white in the SDR image. \
+                    Anything brighter clips.
+
+                    • **Lower values** give a brighter SDR image, but more pixels clip and the highlights \
+                    lose detail.
+
+                    • **Higher values** keep the highlights, but the SDR image gets darker.
+
+                    With a full-resolution gain map, which is the default, clipping costs detail only in \
+                    the SDR image. With a half-resolution one, heavy clipping also makes the highlights of \
+                    the HDR version less accurate.
+                    """
+                )
+
+                section(
+                    "Peak Max, Percentile and Direct",
+                    """
+                    These are three ways to set the same value. The same Source Headroom always gives the \
+                    same image, so use the method you find easiest.
+
+                    • **Peak Max** sets it from the peak brightness of the image and a ratio.
+                    • **Percentile** sets it from the share of the brightest pixels that may go above white.
+                    • **Direct** lets you set the value itself.
+                    """
+                )
+
+                section(
+                    "Auto",
+                    """
+                    Auto finds the brightest SDR image that keeps clipping within the *Auto clipping limit* \
+                    chosen in Settings (1% by default). The limit applies to each color channel separately, \
+                    because a single clipped channel can tint the highlights.
+
+                    The result goes into the method you are using, so you can adjust it from there. \
+                    **Auto for All Images**, in the menu next to the button, does the same for the whole folder.
                     """
                 )
 
                 section(
                     "Target Headroom",
                     """
-                    Leave it at **1.0** in almost every case — it is not the creative control. \
-                    You can tweak it to push the look into extreme/creative territory, but as a rule \
-                    it stays put.
-                    """
-                )
-
-                section(
-                    "Source Headroom — the key control",
-                    """
-                    Source Headroom decides **how many pixels clip** (exceed white) in the \
-                    tone-mapped SDR base, and that is the trade-off you are dialing in:
-
-                    • **Few clipped pixels** (at the limit, zero) → a faithful reconstruction of the \
-                    image, both in the SDR base and — above all — in the HDR result (SDR + gain map), \
-                    but an SDR base that may look **too dark**.
-
-                    • **More clipped pixels** → an SDR base that is **brighter** on average, but the \
-                    detail in the brightest parts of the image gets distorted ("mangled") in both \
-                    the SDR base and the HDR reconstruction.
-                    """
-                )
-
-                section(
-                    "The three methods: Peak Max · Percentile · Direct",
-                    """
-                    These three methods all do the **same one thing** — they set the Source \
-                    Headroom parameter, and **nothing else**. They differ only in *how* you arrive \
-                    at the value:
-
-                    • **Peak Max** — derives it from the image's measured peak headroom via a ratio.
-                    • **Percentile** — derives it from a luminance percentile of the image.
-                    • **Direct** — you set the Source Headroom value directly.
-
-                    For the same resulting Source Headroom the output is identical, whichever method \
-                    you used. Pick whichever feels most intuitive.
-                    """
-                )
-
-                section(
-                    "The “Auto” button",
-                    """
-                    Auto picks the Source Headroom for you. It searches for the **lowest** Source \
-                    Headroom that still keeps clipping within a small tolerance — specifically the \
-                    fraction of pixels clipped in **any single R/G/B channel**, capped at the \
-                    *Auto clipping limit* set in Settings (default 1%).
-
-                    Working per channel (rather than overall) curbs single-channel clipping — for \
-                    example a clipped red channel that would otherwise tint the highlights. A lower \
-                    limit yields a more faithful but darker SDR base; a higher limit yields a \
-                    brighter base with more clipping.
-
-                    The value Auto finds is written into the currently active method's parameter, so \
-                    you can keep fine-tuning from there. **Auto for All Images**, in the menu of its \
-                    arrow, runs the same search on every loaded image.
+                    Leave this at **1.0**, the value for a normal SDR image. Other values are for \
+                    deliberately extreme looks.
                     """
                 )
             }
@@ -136,9 +116,9 @@ struct TonemapHelpView: View {
             Text("Tone-Mapping Controls")
                 .font(.title3.weight(.bold))
             Text("""
-                 This app turns an HDR image into an SDR base image plus a *gain map*. On an HDR \
-                 display the two recombine into the HDR look; on an SDR display you see the SDR \
-                 base alone. How that SDR base is produced is what these controls govern.
+                 An exported file holds an SDR image and a *gain map*. An HDR display combines the two to \
+                 show the HDR version; an SDR display shows the SDR image alone. These controls decide how \
+                 that SDR image looks.
                  """)
             .font(.callout)
             .foregroundStyle(Color.detailText)
