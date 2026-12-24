@@ -131,7 +131,7 @@ struct HistogramPanel: View {
                         ProgressView()
                             .scaleEffect(0.6)
                             .tint(.gray)
-                        Text("Loading...")
+                        Text("Loading…")
                             .font(.caption2)
                             .foregroundStyle(Color.white.opacity(0.65))   // the canvas is dark in both appearances
                     }
@@ -152,7 +152,7 @@ struct HistogramPanel: View {
                         ProgressView()
                             .scaleEffect(0.6)
                             .tint(.gray)
-                        Text("Loading HDR histogram...")
+                        Text("Loading…")
                             .font(.caption2)
                             .foregroundStyle(Color.white.opacity(0.65))   // the canvas is dark in both appearances
                     }
@@ -190,7 +190,7 @@ struct HistogramPanelSDR: View {
                         ProgressView()
                             .scaleEffect(0.6)
                             .tint(.gray)
-                        Text("Loading...")
+                        Text("Loading…")
                             .font(.caption2)
                             .foregroundStyle(Color.white.opacity(0.65))   // the canvas is dark in both appearances
                     }
@@ -200,7 +200,7 @@ struct HistogramPanelSDR: View {
                         ProgressView()
                             .scaleEffect(0.6)
                             .tint(.gray)
-                        Text("Updating SDR histogram...")
+                        Text("Loading…")
                             .font(.caption2)
                             .foregroundStyle(Color.white.opacity(0.65))   // the canvas is dark in both appearances
                     }

@@ -227,6 +227,7 @@ class MainViewModel {
     var isExporting = false
     var exportProgress: Double = 0.0
     var exportCurrentFile: String = ""
+    var exportImageCount = 0
     private var exportTask: Task<Void, Never>?
 
     // Auto tone-mapping (single image + batch)
@@ -284,14 +285,13 @@ class MainViewModel {
     private var prefetchTask: Task<Void, Never>?
 
     
-    // Errors (and informational notices, which set `errorTitle`; it reverts to "Error" when the
-    // alert is dismissed — see ContentView).
-    var errorTitle = "Error"
+    // Errors and notices, one alert (see ContentView).
+    var errorTitle = ""
     var errorMessage: String?
     var showError = false
 
-    /// Shows an alert with a non-error title (e.g. about restored parameters).
-    func showNotice(title: String, message: String) {
+    /// The title says what happened, the message what to do or which files are concerned.
+    func showAlert(title: String, message: String) {
         errorTitle = title
         errorMessage = message
         showError = true
@@ -336,7 +336,7 @@ class MainViewModel {
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.message = "Select folder containing HDR PNG/TIFF images"
+        panel.message = "Choose a folder of HDR images (PNG or TIFF)"
 
         // Start at the last image folder we opened (this session, else persisted from a prior one),
         // rather than inheriting whatever directory a save panel last used.
@@ -359,7 +359,7 @@ class MainViewModel {
     func openRecentFolder(_ entry: RecentFolders.Entry) {
         guard !isExporting else { return }
         guard let url = RecentFolders.shared.resolve(entry), url.startAccessingSecurityScopedResource() else {
-            showNotice(title: "Folder Not Found",
+            showAlert(title: "Folder Not Found",
                        message: "“\(entry.name)” can't be opened. It may have been deleted, or its disk may not be "
                            + "connected. Last location:\n\n\(entry.path)")
             return
@@ -417,8 +417,8 @@ class MainViewModel {
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
 
             guard !pngFiles.isEmpty else {
-                self.errorMessage = "No PNG/TIFF files found in selected folder"
-                self.showError = true
+                showAlert(title: "No Images Found",
+                          message: "“\(folderURL.lastPathComponent)” has no PNG or TIFF files.")
                 return []
             }
 
@@ -480,19 +480,16 @@ class MainViewModel {
             // alert appears promptly instead of seconds later.
             if !missing.isEmpty {
                 let list = missing.joined(separator: "\n• ")
-                self.errorMessage = "Opened the tone-mapping parameters profile, but these images from it were not found in the folder:\n\n• \(list)"
-                self.showError = true
+                showAlert(title: "Some Images Are Missing",
+                          message: "The parameters are open, but these images are not in the folder:\n\n• \(list)")
                 await Task.yield()  // let SwiftUI present the alert before the heavy work starts
             } else if !changed.isEmpty {
                 let list = changed.joined(separator: "\n• ")
-                showNotice(title: "Tone-Mapping Parameters",
-                           message: "Your tone-mapping parameters for this folder were restored, except for these "
-                               + "images, which have changed on disk since they were tuned (e.g. re-exported), so "
-                               + "they start from the defaults:\n\n• \(list)")
+                showAlert(title: "Some Images Have Changed",
+                          message: "These files changed after you adjusted them, so they start from the "
+                              + "defaults:\n\n• \(list)")
                 await Task.yield()
             }
-
-            // Keep the thumbnail cache badges in sync from now on.
 
             // Auto-select the first image.
             if let firstImage = self.images.first {
@@ -505,8 +502,7 @@ class MainViewModel {
             return missing
 
         } catch {
-            self.errorMessage = "Failed to load images: \(error.localizedDescription)"
-            self.showError = true
+            showAlert(title: "Folder Can’t Be Opened", message: error.localizedDescription)
             return []
         }
     }
@@ -696,7 +692,26 @@ class MainViewModel {
     // MARK: - Preview
     
     // Preview error (does not prevent showing the rest of the UI).
-    var previewError: String?
+    var previewError: PreviewFailure?
+
+    /// Why there is no preview, as shown in its place.
+    struct PreviewFailure: Equatable {
+        let title: String
+        let message: String
+
+        init(_ error: Error) {
+            if case ProcessingError.invalidColorSpace(let colorSpace) = error {
+                title = "Not an HDR Image"
+                let known = ["kCGColorSpaceSRGB": "sRGB", "kCGColorSpaceDisplayP3": "Display P3",
+                             "kCGColorSpaceAdobeRGB1998": "Adobe RGB"][colorSpace ?? ""]
+                message = "Controluce needs a PNG or TIFF with PQ or HLG."
+                    + (known.map { " This one is \($0)." } ?? "")
+            } else {
+                title = "No Preview"
+                message = error.localizedDescription
+            }
+        }
+    }
     
     /// Counts the preview requests: a render that ends after a newer request (another photo or view
     /// chosen meanwhile) must not be shown.
@@ -796,7 +811,7 @@ class MainViewModel {
                 return
             }
             self.isLoadingPreview = false
-            self.previewError = error.localizedDescription
+            self.previewError = PreviewFailure(error)
             self.currentPreview = nil
             self.currentPreviewCIImage = nil
             self.clippingStats = nil
@@ -1131,9 +1146,8 @@ class MainViewModel {
         } catch {
             guard !autosaveFailureReported else { return }
             autosaveFailureReported = true
-            errorMessage = "Your tone-mapping parameters could not be saved automatically: "
-                + "\(error.localizedDescription)\n\nUse Save Tone-Mapping Parameters to keep them."
-            showError = true
+            showAlert(title: "Parameters Not Saved",
+                      message: "\(error.localizedDescription)\n\nTo keep them, choose File > Save Tone-Mapping Parameters.")
         }
     }
 
@@ -1184,7 +1198,7 @@ class MainViewModel {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "\(folderName)-tonemap-parameters.json"
         panel.allowedContentTypes = [UTType.json]
-        panel.message = "Choose where to save the tone-mapping parameters profile"
+        panel.message = "Choose where to save the tone-mapping parameters"
 
         panel.begin { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
@@ -1196,8 +1210,7 @@ class MainViewModel {
                 let data = try encoder.encode(profile)
                 try data.write(to: url, options: .atomic)
             } catch {
-                self.errorMessage = "Failed to save tone-mapping parameters profile: \(error.localizedDescription)"
-                self.showError = true
+                self.showAlert(title: "Parameters Not Saved", message: error.localizedDescription)
             }
         }
     }
@@ -1211,7 +1224,7 @@ class MainViewModel {
         filePanel.canChooseDirectories = false
         filePanel.allowsMultipleSelection = false
         filePanel.allowedContentTypes = [UTType.json]
-        filePanel.message = "Choose a tone-mapping parameters profile to open"
+        filePanel.message = "Choose a tone-mapping parameters file"
 
         filePanel.begin { [weak self] response in
             guard let self else { return }
@@ -1224,14 +1237,13 @@ class MainViewModel {
                 decoder.dateDecodingStrategy = .iso8601
                 profile = try decoder.decode(SettingsProfile.self, from: data)
             } catch {
-                self.errorMessage = "Failed to read tone-mapping parameters profile: \(error.localizedDescription)"
-                self.showError = true
+                self.showAlert(title: "Parameters Can’t Be Opened", message: error.localizedDescription)
                 return
             }
 
             guard profile.schemaVersion <= SettingsProfile.currentSchemaVersion else {
-                self.errorMessage = "This tone-mapping parameters profile was created by a newer version of the app and can't be read. Please update the app."
-                self.showError = true
+                self.showAlert(title: "Parameters Can’t Be Opened",
+                               message: "They were saved by a newer version of Controluce. Update the app to open them.")
                 return
             }
 
@@ -1240,7 +1252,7 @@ class MainViewModel {
             folderPanel.canChooseFiles = false
             folderPanel.canChooseDirectories = true
             folderPanel.allowsMultipleSelection = false
-            folderPanel.message = "Confirm the folder containing the HDR images for this profile"
+            folderPanel.message = "Confirm the folder of the images these parameters belong to"
             if !profile.folderPath.isEmpty {
                 folderPanel.directoryURL = URL(fileURLWithPath: profile.folderPath, isDirectory: true)
             }
@@ -1352,6 +1364,7 @@ class MainViewModel {
         isExporting = true
         exportProgress = 0.0
         exportCurrentFile = ""
+        exportImageCount = images.count
 
         let totalCount = images.count
         var results = ExportResults(total: totalCount)
@@ -1460,8 +1473,8 @@ class MainViewModel {
             } catch is CancellationError {
                 // user cancelled: nothing to report
             } catch {
-                errorMessage = "Auto tone-mapping failed: \(error.localizedDescription)"
-                showError = true
+                showAlert(title: "Auto couldn’t adjust 1 image.",
+                          message: "\(image.fileName): \(PreviewFailure(error).message)")
             }
         }
     }
@@ -1520,8 +1533,9 @@ class MainViewModel {
                 self.autoTuneCurrentFile = image.fileName
             }
             if !accum.failures.isEmpty {
-                errorMessage = "Auto tone-mapping failed for: \(accum.failures.joined(separator: ", "))"
-                showError = true
+                let count = accum.failures.count
+                showAlert(title: count == 1 ? "Auto couldn’t adjust 1 image." : "Auto couldn’t adjust \(count) images.",
+                          message: accum.failures.joined(separator: "\n"))
             }
             // The selected image's settings may have changed under the current preview.
             if let image = selectedImage, targets.contains(where: { $0.url == image.url }) {

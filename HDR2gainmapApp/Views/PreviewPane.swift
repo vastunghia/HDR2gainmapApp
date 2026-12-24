@@ -88,7 +88,7 @@ struct PreviewPane: View {
                                                     .controlSize(.large)
                                                     .scaleEffect(1.5)
                                                     .tint(.white)
-                                                Text("Loading image...")
+                                                Text("Loading…")
                                                     .font(.caption)
                                                     .foregroundStyle(.white)
                                             }
@@ -107,35 +107,28 @@ struct PreviewPane: View {
                                 .controlSize(.large)
                                 .scaleEffect(1.2)
                                 .tint(.secondary)
-                            Text("Loading image...")
+                            Text("Loading…")
                                 .font(.caption)
                                 .foregroundStyle(Color.detailText)
                         }
                         .transition(.opacity)
-                    } else if let error = viewModel.previewError {
-                        // The selected image is not a valid HDR image.
+                    } else if let failure = viewModel.previewError {
+                        // Not an HDR image, or not readable.
                         VStack(spacing: 20) {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .font(.system(size: 60))
                                 .foregroundStyle(.orange)
                             
                             VStack(spacing: 8) {
-                                Text("Invalid HDR Image")
+                                Text(failure.title)
                                     .font(.title2)
                                     .fontWeight(.semibold)
                                 
-                                Text(error)
+                                Text(failure.message)
                                     .font(.body)
                                     .foregroundStyle(Color.detailText)
                                     .multilineTextAlignment(.center)
                                     .padding(.horizontal, 40)
-                                
-                                Text("This image cannot be processed or exported. Please ensure it's a valid HDR PNG/TIFF with a PQ or HLG transfer function (e.g. Display P3 PQ or BT.2020 PQ).")
-                                    .font(.caption)
-                                    .foregroundStyle(Color.detailText)
-                                    .multilineTextAlignment(.center)
-                                    .padding(.horizontal, 40)
-                                    .padding(.top, 4)
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -483,7 +476,7 @@ struct MetadataBar: View {
                 HStack {
                     ProgressView()
                         .scaleEffect(0.6)
-                    Text("Loading metadata...")
+                    Text("Loading…")
                         .font(.caption)
                         .foregroundStyle(Color.detailText)
                 }

@@ -293,11 +293,11 @@ deliberately extreme/creative territory.
 
 #### Automatic Source Headroom ("Auto")
 
-The **Auto** button picks the Source Headroom for you. It searches for the **lowest** Source Headroom that still keeps clipping within a small tolerance — specifically the fraction of pixels clipped in **any single R/G/B channel**, capped at the *per-channel clip tolerance* set in Settings (default 1%).
+The **Auto** button picks the Source Headroom for you. It searches for the **lowest** Source Headroom that still keeps clipping within a small tolerance — specifically the fraction of pixels clipped in **any single R/G/B channel**, capped at the *Auto clipping limit* set in Settings (default 1%).
 
 ![Controluce Screenshot - Automatic Source Headroom (Auto)](screenshots/screenshot_auto_mode.png)
 
-Working per channel (rather than on overall clipping) curbs single-channel clipping — for example a clipped red channel that would otherwise tint the highlights. As with setting it by hand, a **lower** tolerance yields a more faithful but darker SDR base, while a **higher** tolerance yields a brighter base with more clipping.
+Working per channel (rather than on overall clipping) curbs single-channel clipping — for example a clipped red channel that would otherwise tint the highlights. As with setting it by hand, a **lower** limit yields a more faithful but darker SDR base, while a **higher** limit yields a brighter base with more clipping.
 
 The value Auto finds is written into the currently active method's parameter, so you can keep fine-tuning from there. **Auto for All Images**, in the menu of its arrow, runs the same search on every loaded image (each with its own active method and target headroom), processed in parallel across the machine's CPU cores.
 
@@ -344,7 +344,7 @@ all of which update live (debounced) as you move the tone-mapping sliders:
 - **Final Output** (SDR + Gain Map) — the HDR rendition *reconstructed from the SDR base and the gain
   map*, i.e. what the exported HEIC will actually look like on an HDR display. This is rebuilt in
   memory from the same encoder used for export, so it faithfully previews the final result (encoded
-  at maximum quality, so it does not show the compression of a lower HEIC Quality setting).
+  at maximum quality, so it does not show the compression of a lower Quality setting).
 - **Error** (Reconstruction Error) — a heatmap of the difference between the HDR Input and the Final Output,
   drawn over a dimmed grayscale of the image, so you can see where the exported file departs from the
   original and by how much. Two measures, picked in the row under the image:
@@ -436,42 +436,33 @@ Tone-Mapping Parameters) and — for opening — directly from the **start scree
 
 ## The Settings window
 
-Open **Controluce ▸ Settings…** (⌘,) to configure how files are exported and previewed. The
-options are grouped into **Export**, **General Settings**, and **Updates**.
+Open **Controluce ▸ Settings…** (⌘,). The options are in two panes, each with its own **Restore Defaults**.
 
 ![Controluce Screenshot - Settings window](screenshots/screenshot_settings.png)
 
+**General**
+
+- **Auto clipping limit** — how much the **Auto** button may clip (default 1%): the largest share of pixels
+  clipped in any single color channel. Lower → a more faithful but darker SDR base; higher → brighter, with
+  more clipping.
+- **Zoom when clicking the image** — 100%, 200% (the default) or 400%. At 100%, one image pixel takes one
+  point on the screen.
+- **Check for updates automatically** — when on, the app asks GitHub for a newer release when it opens (at most
+  once a day) and tells you only if there is one. **Check Now** does it on demand.
+
 **Export**
 
-- **HEIC Quality** — the HEIF compression quality (default: 0.95); higher quality produces larger
-  files with better fidelity.
+- **Quality** — the HEIF compression quality (default: 0.95); higher quality produces larger files with better
+  fidelity.
+- **Gain Map: Color** — **RGB** (the default) reconstructs each channel independently, so highlight colors stay
+  truer. **Monochrome** scales all channels equally: smaller files, but the colors of bright highlights can drift.
+- **Gain Map: Resolution** — **Full** (the default) keeps every detail; **Half** shrinks the file but softens
+  highlight detail, where the gain map does most of its work.
 - **Match iPhone HDR photo format** — off by default. When on, exported files are structured like the
   HDR photos taken by an iPhone: 8-bit SDR base, monochrome half-resolution gain map stored both as ISO
   21496-1 and in Apple's own format, a matching HDR color profile, and Apple's headroom tags. It is not
   needed for HDR to work on Apple devices, and quality is slightly lower than with the defaults. While it
-  is on, the two gain map settings below are locked; your own choices come back when you turn it off.
-- **Gain Map Resolution** — whether the gain map is stored at full (**1×**, the default) or half
-  (**½×**) image resolution. Full keeps every detail; half shrinks the file but softens highlight
-  detail, where the gain map does most of its work.
-- **Export RGB gain map** — when on (**the default**), the app writes a 3-channel (RGB) gain map,
-  reconstructing each channel independently so highlight colors stay truer. Turn it off for a
-  monochrome (single-luminance) gain map, which scales all channels equally and is smaller.
-
-**General Settings**
-
-- **Zoom Level** — the magnification used by click-to-zoom in the preview (100 % / 200 % / 400 %;
-  100 % is exact 1:1 pixels).
-- **Auto Tone-Mapping** — the per-channel clip tolerance used by the **Auto** button (default 1 %):
-  the largest fraction of pixels Auto may clip in any single channel when picking the Source Headroom.
-  Lower → a more faithful but darker SDR base; higher → brighter, with more clipping.
-
-**Updates**
-
-- **Check for updates automatically** — when on, the app checks GitHub for a newer release at launch
-  (at most once a day) and notifies you only if one is available. A **Check Now** button runs the
-  check on demand.
-
-A **Reset defaults** button at the bottom restores every option above to its default.
+  is on, the two gain map settings are locked; your own choices come back when you turn it off.
 
 ## System Requirements
 

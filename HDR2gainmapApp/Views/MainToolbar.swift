@@ -49,7 +49,7 @@ struct MainToolbar: ToolbarContent {
             .disabled(viewModel.markedImages.isEmpty)
         Button(viewModel.exportAllTitle) { viewModel.exportAllImages() }
         Divider()
-        SettingsLink { Text("Export Settings…") }
+        SettingsPaneButton(title: "Export Settings…", pane: .export)
     }
 }
 

@@ -61,6 +61,7 @@ struct ExportPanelAccessory: View {
 
     /// `SettingsLink` needs a SwiftUI scene, which a panel is not: this uses the app menu's own item.
     private static func openSettings() {
+        SettingsPane.export.select()
         guard let menu = NSApp.mainMenu?.items.first?.submenu,
               let index = menu.items.firstIndex(where: { $0.keyEquivalent == "," }) else { return }
         menu.performActionForItem(at: index)

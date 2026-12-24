@@ -19,9 +19,8 @@ enum ExportInProgressPrompt {
     static func confirmStop(viewModel: MainViewModel) -> Bool {
         guard viewModel.isExporting else { return true }
         let alert = NSAlert()
-        alert.messageText = "An export is in progress"
-        alert.informativeText = "Stop it? Images already exported are kept; the image being processed "
-            + "and the remaining ones are not written."
+        alert.messageText = "Stop the export?"
+        alert.informativeText = "Images already exported are kept."
         alert.addButton(withTitle: "Stop Export")        // .alertFirstButtonReturn
         alert.addButton(withTitle: "Continue Exporting") // .alertSecondButtonReturn
         return alert.runModal() == .alertFirstButtonReturn

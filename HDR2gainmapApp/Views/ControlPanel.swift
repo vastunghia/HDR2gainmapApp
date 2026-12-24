@@ -131,7 +131,7 @@ private struct SourceHeadroomSection: View {
                 Button("Auto for All \(viewModel.images.count) Images…") { viewModel.autoTuneAllImages() }
                     .disabled(viewModel.images.count <= 1)
                 Divider()
-                SettingsLink { Text("Auto Settings…") }
+                SettingsPaneButton(title: "Auto Settings…", pane: .general)
             } primaryAction: {
                 viewModel.autoTuneSelectedImage()
             }
@@ -139,16 +139,17 @@ private struct SourceHeadroomSection: View {
             .fixedSize()
             .accessibilityLabel("Auto")
             .disabled(!viewModel.isCurrentImageValid || viewModel.isExporting)
-            .help("Find the lowest source headroom keeping per-channel clipping within the tolerance set in Settings")
+            .help("Find the brightest SDR image that keeps clipping within the limit set in Settings")
             .confirmationDialog(
-                "\(viewModel.autoTuneModifiedCount) image(s) already have hand-tuned tone-mapping parameters",
+                viewModel.autoTuneModifiedCount == 1 ? "1 image is already adjusted."
+                    : "\(viewModel.autoTuneModifiedCount) images are already adjusted.",
                 isPresented: $viewModel.showAutoTuneConfirmation
             ) {
-                Button("Re-tune All Images") { viewModel.startAutoTuneAll(includeModified: true) }
-                Button("Skip Hand-Tuned Images") { viewModel.startAutoTuneAll(includeModified: false) }
+                Button("Adjust All Images") { viewModel.startAutoTuneAll(includeModified: true) }
+                Button("Skip Adjusted Images") { viewModel.startAutoTuneAll(includeModified: false) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Auto will overwrite their source-headroom parameter.")
+                Text("Auto would replace \(viewModel.autoTuneModifiedCount == 1 ? "its" : "their") Source Headroom.")
             }
         }
     }

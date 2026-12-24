@@ -16,9 +16,9 @@ struct ContentView: View {
             }
         }
         .alert(viewModel.errorTitle, isPresented: $viewModel.showError) {
-            Button("OK") { viewModel.errorTitle = "Error" }
+            Button("OK") {}
         } message: {
-            Text(viewModel.errorMessage ?? "Unknown error")
+            Text(viewModel.errorMessage ?? "")
         }
         .sheet(isPresented: $viewModel.showExportSummary) {
             if let results = viewModel.exportResults {
@@ -74,7 +74,7 @@ struct FolderSelectionView: View {
             }
 
             VStack(spacing: 12) {
-                Text("Select a folder containing HDR PNG/TIFF images to get started, or drop it here")
+                Text("Open a folder of HDR images (PNG or TIFF), or drop it here.")
                     .font(.body)
                     .foregroundStyle(Color.detailText)
                     .multilineTextAlignment(.center)
@@ -82,7 +82,7 @@ struct FolderSelectionView: View {
                 Button(action: {
                     viewModel.selectInputFolder()
                 }) {
-                    Label("Select Input Folder", systemImage: "folder.badge.plus")
+                    Text("Open Folder…")
                         .font(.headline)
                 }
                 .buttonStyle(.borderedProminent)
@@ -91,15 +91,10 @@ struct FolderSelectionView: View {
             }
 
             VStack(spacing: 12) {
-                Text("…or open previously saved tone-mapping parameters for a folder of HDR PNG/TIFF images")
-                    .font(.body)
-                    .foregroundStyle(Color.detailText)
-                    .multilineTextAlignment(.center)
-
                 Button(action: {
                     viewModel.importSettingsProfile()
                 }) {
-                    Label("Open Tone-Mapping Parameters", systemImage: "folder")
+                    Text("Open Tone-Mapping Parameters…")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
@@ -183,6 +178,7 @@ struct MainInterfaceView: View {
                     ExportProgressView(
                         progress: viewModel.exportProgress,
                         currentFile: viewModel.exportCurrentFile,
+                        imageCount: viewModel.exportImageCount,
                         onCancel: { viewModel.cancelExport() }
                     )
                 }

@@ -3,6 +3,7 @@ import SwiftUI
 struct ExportProgressView: View {
     let progress: Double
     let currentFile: String
+    let imageCount: Int
     /// When set, a Cancel button is shown to interrupt the batch export.
     var onCancel: (() -> Void)? = nil
     @State private var didRequestCancel = false
@@ -21,7 +22,7 @@ struct ExportProgressView: View {
                     .foregroundStyle(.blue)
                 
                 // Title
-                Text("Exporting Images...")
+                Text(imageCount == 1 ? "Exporting 1 Image…" : "Exporting \(imageCount) Images…")
                     .font(.title2)
                     .fontWeight(.semibold)
                 
@@ -39,17 +40,12 @@ struct ExportProgressView: View {
                 
                 // Current file
                 if !currentFile.isEmpty {
-                    VStack(spacing: 4) {
-                        Text("Current file:")
-                            .font(.caption)
-                            .foregroundStyle(Color.detailText)
-                        Text(currentFile)
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .frame(maxWidth: 280)
-                    }
+                    Text(currentFile)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.detailText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: 280)
                 }
 
                 // Cancel the export: it stops at the next stage of the image being processed (which is
@@ -75,5 +71,5 @@ struct ExportProgressView: View {
 }
 
 #Preview {
-    ExportProgressView(progress: 0.65, currentFile: "example_image_with_very_long_name.heic")
+    ExportProgressView(progress: 0.65, currentFile: "example_image_with_very_long_name.heic", imageCount: 4)
 }
