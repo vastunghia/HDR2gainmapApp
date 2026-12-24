@@ -438,9 +438,9 @@ Tone-Mapping Parameters) and — for opening — directly from the **start scree
 
 Open **Controluce ▸ Settings…** (⌘,). The options are in two panes, each with its own **Restore Defaults**.
 
-![Controluce Screenshot - Settings window](screenshots/screenshot_settings.png)
-
 **General**
+
+![Controluce Screenshot - Settings, General](screenshots/screenshot_settings_general.png)
 
 - **Auto clipping limit** — how much the **Auto** button may clip (default 1%): the largest share of pixels
   clipped in any single color channel. Lower → a more faithful but darker SDR base; higher → brighter, with
@@ -451,6 +451,8 @@ Open **Controluce ▸ Settings…** (⌘,). The options are in two panes, each w
   once a day) and tells you only if there is one. **Check Now** does it on demand.
 
 **Export**
+
+![Controluce Screenshot - Settings, Export](screenshots/screenshot_settings.png)
 
 - **Quality** — the HEIF compression quality (default: 0.95); higher quality produces larger files with better
   fidelity.
