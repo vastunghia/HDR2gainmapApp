@@ -5,7 +5,9 @@ import AppKit
 /// `ArrowKeyNavigation`'s local-monitor approach. Ignores the key while editing text (e.g. the
 /// filename-suffix field) and when command/control/option are held, so it doesn't hijack typing
 /// or real shortcuts.
+/// `isActive` limits it to the caller's own windows.
 struct MarkKeyShortcut: ViewModifier {
+    let isActive: (NSWindow?) -> Bool
     let onMark: () -> Void
 
     @State private var monitor: Any?
@@ -14,6 +16,7 @@ struct MarkKeyShortcut: ViewModifier {
         content
             .onAppear {
                 monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    guard isActive(event.window) else { return event }
                     // Let text fields/views handle the key themselves.
                     if NSApp.keyWindow?.firstResponder is NSText {
                         return event
@@ -38,7 +41,7 @@ struct MarkKeyShortcut: ViewModifier {
 }
 
 extension View {
-    func markKeyShortcut(onMark: @escaping () -> Void) -> some View {
-        modifier(MarkKeyShortcut(onMark: onMark))
+    func markKeyShortcut(isActive: @escaping (NSWindow?) -> Bool, onMark: @escaping () -> Void) -> some View {
+        modifier(MarkKeyShortcut(isActive: isActive, onMark: onMark))
     }
 }

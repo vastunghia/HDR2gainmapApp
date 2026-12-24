@@ -8,15 +8,26 @@ struct ThumbnailBar: View {
             ScrollView(.horizontal, showsIndicators: true) {
                 LazyHStack(spacing: 12) {
                     ForEach(viewModel.images) { image in
-                        ThumbnailCell(
-                            image: image,
-                            isSelected: viewModel.selectedImage?.id == image.id,
-                            isCached: viewModel.warmImageIDs.contains(image.id)
-                        )
-                        .id(image.id)
-                        .onTapGesture {
+                        let isSelected = viewModel.selectedImage?.id == image.id
+                        Button {
                             viewModel.userSelect(image)
+                        } label: {
+                            ThumbnailCell(
+                                image: image,
+                                isSelected: isSelected,
+                                isCached: viewModel.warmImageIDs.contains(image.id)
+                            )
+                            .contentShape(Rectangle())
+                            .contentShape(.focusEffect, RoundedRectangle(cornerRadius: 6))
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(image.fileName)
+                        .accessibilityValue(Self.status(of: image))
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityAction(named: image.isMarked ? "Unmark" : "Mark as Ready for Export") {
+                            image.isMarked.toggle()
+                        }
+                        .id(image.id)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -31,6 +42,14 @@ struct ThumbnailBar: View {
             }
         }
         .background(Color(nsColor: .controlBackgroundColor))
+    }
+
+    /// The badges in words, for VoiceOver ("in memory" is left out: it is about speed, not the photo).
+    private static func status(of image: HDRImage) -> String {
+        var parts: [String] = []
+        if image.isMarked { parts.append("Ready for export") }
+        if image.settings.isModifiedFromDefaults { parts.append("Tone-mapping parameters changed") }
+        return parts.joined(separator: ", ")
     }
 }
 
@@ -134,7 +153,7 @@ struct ThumbnailCell: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(width: outer.width)
-                .foregroundStyle(isSelected ? .primary : .secondary)
+                .foregroundStyle(isSelected ? Color.primary : Color.detailText)
         }
     }
 }

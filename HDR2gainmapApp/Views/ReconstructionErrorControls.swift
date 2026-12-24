@@ -21,7 +21,7 @@ struct ReconstructionErrorControls: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .controlSize(.mini)
+            .controlSize(.small)
             .fixedSize()
             .help("Worst Channel: the largest error among R, G and B, so color shifts show too. "
                   + "Luminance: the brightness error only, blue where the rebuilt HDR is darker than the "
@@ -57,10 +57,11 @@ struct ReconstructionErrorControls: View {
                     Text("≥ \(stopsLabel(full)) stop")
                 }
             }
-            .font(.system(size: 8))
-            .foregroundStyle(.secondary)
+            .font(.system(size: 10))
+            .foregroundStyle(Color.detailText)
             .frame(width: 96)
         }
+        .accessibilityHidden(true)   // a color key; the summary next to it gives the numbers
     }
 
     /// Samples of the kernel's palette across the legend (−1…1 for luminance, 0…1 otherwise).
@@ -107,11 +108,11 @@ struct ReconstructionErrorControls: View {
                  + "\(stopsLabel(ReconstructionErrorMetric.thresholdStops)) stop")
                 .font(.caption)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.detailText)
         } else {
             HStack(spacing: 4) {
                 ProgressView().controlSize(.mini)
-                Text("Measuring…").font(.caption).foregroundStyle(.secondary)
+                Text("Measuring…").font(.caption).foregroundStyle(Color.detailText)
             }
         }
     }

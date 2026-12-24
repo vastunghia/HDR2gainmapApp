@@ -28,8 +28,11 @@ struct ControlPanel: View {
                         viewModel.showTonemapHelp()
                     } label: {
                         Image(systemName: "questionmark.circle")
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
+                    .accessibilityLabel("Tone-Mapping Help")
                     .help("What do these tone-mapping controls do?")
 
                     Spacer()
@@ -63,8 +66,9 @@ struct ControlPanel: View {
                         Image(systemName: "checkmark.circle.fill")
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(.white, .green)
+                            .accessibilityHidden(true)
                         Text("Press M to mark / unmark current image")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.detailText)
                         Spacer(minLength: 0)
                     }
                     .font(.caption)
@@ -92,10 +96,10 @@ struct ControlPanel: View {
                     VStack(spacing: 12) {
                         Image(systemName: "gearshape")
                             .font(.system(size: 40))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.detailText)
                         Text("Select an image to adjust its tone-mapping parameters")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.detailText)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
@@ -142,19 +146,16 @@ struct TonemapControlsSection: View {
                         Button("Cancel") {
                             viewModel.cancelAutoTune()
                         }
-                        .controlSize(.small)
                     } else {
                         Button("Auto") {
                             viewModel.autoTuneSelectedImage()
                         }
-                        .controlSize(.small)
                         .disabled(!viewModel.isCurrentImageValid || viewModel.isExporting)
                         .help("Find the lowest source headroom keeping per-channel clipping within the tolerance set in Settings")
 
                         Button("Auto all") {
                             viewModel.autoTuneAllImages()
                         }
-                        .controlSize(.small)
                         .disabled(viewModel.images.count <= 1 || viewModel.isExporting)
                         .help("Apply the Auto search to every loaded image (each image's own method and target headroom)")
                     }
@@ -177,7 +178,7 @@ struct TonemapControlsSection: View {
                 if viewModel.isAutoTuning && !viewModel.autoTuneCurrentFile.isEmpty {
                     Text("Auto-tuning \(viewModel.autoTuneCurrentFile)…")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                 }
 
                 // Method picker
@@ -218,7 +219,7 @@ struct TonemapControlsSection: View {
                 if let note = viewModel.autoTuneNote {
                     Text(note)
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                 }
             }
             
@@ -235,7 +236,7 @@ struct TonemapControlsSection: View {
                     
                     Text("(Advanced)")
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color.detailText)
                 }
                 
                 // Checkbox to enable target headroom adjustment.
@@ -282,7 +283,7 @@ struct TonemapControlsSection: View {
                 // Optional: Show current method's default value as hint
                 Text(defaultHintText())
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.detailText)
             }
 
             Divider()
@@ -314,7 +315,7 @@ struct TonemapControlsSection: View {
 
                 Text("Parameters are saved automatically for this folder. Save them to a file to share them or move them to another Mac.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -372,16 +373,18 @@ struct PeakMaxControls: View {
                 Spacer()
                 Text(String(format: "%.2f", Double(displayedTonemapRatio)))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                     .monospacedDigit()
             }
             
-            Slider(value: tonemapRatioSliderBinding, in: tonemapRatioRange)
+            Slider(value: tonemapRatioSliderBinding, in: tonemapRatioRange) { Text("Tonemap Ratio") }
+                .labelsHidden()
+                .accessibilityValue(String(format: "%.2f", Double(displayedTonemapRatio)))
                 .disabled(isDisabled)
             
             Text("Controls the softening curve applied to peak brightness")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.detailText)
         }
         .padding(.vertical, 4)
     }
@@ -476,7 +479,7 @@ struct PercentileControls: View {
                 Spacer()
                 Text(String(format: "%.3f%%", settings.percentile * 100))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                     .monospacedDigit()
             }
             
@@ -490,7 +493,9 @@ struct PercentileControls: View {
                     }
                 ),
                 in: 0.0...1.0
-            )
+            ) { Text("Percentile") }
+            .labelsHidden()
+            .accessibilityValue(String(format: "%.3f%%", settings.percentile * 100))
             .disabled(isDisabled)
             
             // Tick marks below the slider
@@ -511,8 +516,8 @@ struct PercentileControls: View {
                             
                             // Label below the line
                             Text(tick.label)
-                                .font(.system(size: 9))
-                                .foregroundStyle(.tertiary)
+                                .font(.system(size: 10))
+                                .foregroundStyle(Color.detailText)
                                 .fixedSize()
                         }
                         .frame(width: 0, height: 0, alignment: .top) // Anchor point
@@ -521,10 +526,11 @@ struct PercentileControls: View {
                 }
             }
             .frame(height: 24) // Height for tick line + label
+            .accessibilityHidden(true)   // the slider reads its value itself
             
             Text("Uses histogram-based peak detection for robust headroom calculation")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.detailText)
         }
         .padding(.vertical, 4)
     }
@@ -560,16 +566,19 @@ struct DirectSourceHeadroomControls: View {
                 Spacer()
                 Text(fmt(sourceBinding.wrappedValue))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                     .monospacedDigit()
             }
             
-            Slider(value: sourceBinding, in: 0.1...maxLimit)
+            // From 1: the tone-mapping filter treats any lower source headroom as 1.
+            Slider(value: sourceBinding, in: 1.0...maxLimit) { Text("Source Headroom") }
+                .labelsHidden()
+                .accessibilityValue(fmt(sourceBinding.wrappedValue))
                 .disabled(isDisabled)
             
             Text("Direct control of source headroom parameter")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.detailText)
         }
         .padding(.vertical, 4)
     }
@@ -605,16 +614,18 @@ struct TargetHeadroomControls: View {
                 Spacer()
                 Text(fmt(targetBinding.wrappedValue))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                     .monospacedDigit()
             }
             
-            Slider(value: targetBinding, in: 0.1...maxLimit)
+            Slider(value: targetBinding, in: 0.1...maxLimit) { Text("Target Headroom") }
+                .labelsHidden()
+                .accessibilityValue(fmt(targetBinding.wrappedValue))
                 .disabled(isDisabled)
             
             Text("Normally set to 1.0 for SDR output")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.detailText)
         }
         .padding(.vertical, 4)
     }
@@ -633,7 +644,7 @@ struct ExportSection: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Filename Suffix (optional)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                 
                 if let selectedImage = viewModel.selectedImage {
                     HStack(spacing: 8) {
@@ -643,6 +654,7 @@ struct ExportSection: View {
                         ))
                         .textFieldStyle(.roundedBorder)
                         .font(.subheadline)
+                        .accessibilityLabel("Filename Suffix")
                         
                         Button(action: {
                             applySuffixToAllImages(selectedImage.settings.filenameSuffix)
@@ -661,10 +673,7 @@ struct ExportSection: View {
                             }
                         }) {
                             Text("Apply to all")
-                                .font(.caption)
                         }
-                        .buttonStyle(.borderless)
-                        .controlSize(.small)
                         .disabled(viewModel.images.count <= 1)
                         .help("Apply this suffix to all \(viewModel.images.count) loaded images")
                     }
@@ -677,7 +686,7 @@ struct ExportSection: View {
                                 .font(.caption)
                             Text("Applied to all \(appliedCount) images")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.detailText)
                         }
                         .padding(.vertical, 4)
                         .padding(.horizontal, 8)
@@ -695,8 +704,6 @@ struct ExportSection: View {
                             .disabled(true)
                         
                         Button("Apply to all") {}
-                            .buttonStyle(.borderless)
-                            .controlSize(.small)
                             .disabled(true)
                     }
                 }
@@ -730,7 +737,7 @@ struct ExportSection: View {
             // Settings window; the word "Settings" links straight to it.
             HStack(spacing: 0) {
                 Text("Remember to set export settings in the app ")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                 SettingsLink {
                     Text("Settings")
                 }

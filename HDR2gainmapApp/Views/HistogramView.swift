@@ -10,6 +10,15 @@ enum HistogramMode {
 struct HistogramView: View {
     let viewModel: MainViewModel
     let panelWidth: CGFloat
+    /// Height of the whole right column.
+    let availableHeight: CGFloat
+
+    /// Height of each histogram: a third of its width, less in a short window or a very wide panel, so
+    /// that the controls below keep about half of the column. Fixed (not left to the layout), so the
+    /// histograms don't change size when the text around them does.
+    private var canvasHeight: CGFloat {
+        min((panelWidth - 24) / 3, max(60, (availableHeight * 0.5 - 200) / 2))
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,7 +39,8 @@ struct HistogramView: View {
                 // HDR input histogram.
                 HistogramPanel(
                     title: "HDR Input",
-                    viewModel: viewModel
+                    viewModel: viewModel,
+                    canvasHeight: canvasHeight
                 )
 
                 Divider()
@@ -38,7 +48,8 @@ struct HistogramView: View {
                 // SDR output histogram.
                 HistogramPanelSDR(
                     title: "Tonemapped SDR",
-                    viewModel: viewModel
+                    viewModel: viewModel,
+                    canvasHeight: canvasHeight
                 )
 
                 Divider()
@@ -54,7 +65,7 @@ struct HistogramView: View {
                                 Spacer()
                                 Text("\(Int((selectedImage.settings.overlayOpacity * 100).rounded()))%")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.detailText)
                                     .monospacedDigit()
                             }
                             Slider(value: Binding(
@@ -63,7 +74,9 @@ struct HistogramView: View {
                                     selectedImage.settings.overlayOpacity = Float($0)
                                     viewModel.debouncedRefreshOverlayOnly()
                                 }
-                            ), in: 0...1)
+                            ), in: 0...1) { Text("Clipped Pixel Overlay Opacity") }
+                                .labelsHidden()
+                                .accessibilityValue("\(Int((selectedImage.settings.overlayOpacity * 100).rounded()))%")
                         }
                         // The clipping overlay applies only to the SDR tone-mapped view.
                         .disabled(!viewModel.isCurrentImageValid || viewModel.previewMode != .sdrTonemapped)
@@ -83,21 +96,23 @@ struct HistogramView: View {
                             if viewModel.isCurrentImageValid, let stats = viewModel.clippingStats, stats.total > 0 {
                                 let pct = (Double(stats.clipped) / Double(stats.total)) * 100.0
                                 HStack(spacing: 6) {
-                                    Text("Number of pixels clipped (maxRGB):")
-                                        .foregroundStyle(.secondary)
+                                    Text("Clipped pixels (maxRGB):")
+                                        .foregroundStyle(Color.detailText)
                                     Text("\(stats.clipped.formatted()) (\(formatPercentTwoSig(pct)))")
                                         .fontWeight(.medium)
                                         .monospacedDigit()
                                     Spacer()
                                 }
+                                .lineLimit(1)
                                 .font(.caption)
                                 .transition(.opacity)
                             } else {
                                 HStack(spacing: 6) {
-                                    Text("Number of pixels clipped (maxRGB): – (–)")
-                                        .foregroundStyle(.tertiary)
+                                    Text("Clipped pixels (maxRGB): – (–)")
+                                        .foregroundStyle(Color.detailText)
                                     Spacer()
                                 }
+                                .lineLimit(1)
                                 .font(.caption)
                                 .transition(.opacity)
                             }
@@ -119,6 +134,7 @@ struct HistogramView: View {
 struct HistogramPanel: View {
     let title: String
     let viewModel: MainViewModel
+    let canvasHeight: CGFloat
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -127,7 +143,7 @@ struct HistogramPanel: View {
                 Text(title)
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                 Spacer()
             }
             .padding(.horizontal, 12)
@@ -141,7 +157,7 @@ struct HistogramPanel: View {
                 if viewModel.selectedImage == nil {
                     Text("No image selected")
                         .font(.caption)
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(Color.white.opacity(0.65))
                 } else if viewModel.isLoadingNewImage {
                     // While a new image is being loaded, show a placeholder.
                     VStack(spacing: 8) {
@@ -150,7 +166,7 @@ struct HistogramPanel: View {
                             .tint(.gray)
                         Text("Loading...")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.white.opacity(0.65))   // the canvas is dark in both appearances
                     }
                 } else if let histogram = viewModel.hdrHistogram {
                     HistogramCanvasCompact(
@@ -158,6 +174,11 @@ struct HistogramPanel: View {
                         viewModel: viewModel,
                         mode: .hdrInput
                     )
+                } else if !viewModel.isCurrentImageValid {
+                    // Not an HDR image: there will never be a histogram.
+                    Text("Histogram unavailable")
+                        .font(.caption)
+                        .foregroundStyle(Color.white.opacity(0.65))
                 } else {
                     // Histogram is not available yet (e.g., first load).
                     VStack(spacing: 8) {
@@ -166,12 +187,12 @@ struct HistogramPanel: View {
                             .tint(.gray)
                         Text("Loading HDR histogram...")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.white.opacity(0.65))   // the canvas is dark in both appearances
                     }
                 }
             }
             .frame(maxWidth: .infinity)
-            .aspectRatio(3, contentMode: .fit)   // drawing area: width = 3 × height
+            .frame(height: canvasHeight)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
@@ -185,6 +206,7 @@ struct HistogramPanel: View {
 struct HistogramPanelSDR: View {
     let title: String
     let viewModel: MainViewModel
+    let canvasHeight: CGFloat
     
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -192,7 +214,7 @@ struct HistogramPanelSDR: View {
                 Text(title)
                     .font(.subheadline)
                     .fontWeight(.medium)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                 Spacer()
             }
             .padding(.horizontal, 12)
@@ -204,7 +226,7 @@ struct HistogramPanelSDR: View {
                 if viewModel.selectedImage == nil {
                     Text("No image selected")
                         .font(.caption)
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(Color.white.opacity(0.65))
                 } else if viewModel.isLoadingNewImage {
                     // While a new image is being loaded, show a placeholder.
                     VStack(spacing: 8) {
@@ -213,7 +235,7 @@ struct HistogramPanelSDR: View {
                             .tint(.gray)
                         Text("Loading...")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.white.opacity(0.65))   // the canvas is dark in both appearances
                     }
                 } else if viewModel.isLoadingHistograms {
                     // SDR histogram can be rebuilding (it is regenerated as settings change).
@@ -223,7 +245,7 @@ struct HistogramPanelSDR: View {
                             .tint(.gray)
                         Text("Updating SDR histogram...")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.white.opacity(0.65))   // the canvas is dark in both appearances
                     }
                 } else if let histogram = viewModel.sdrHistogram {
                     HistogramCanvasCompact(
@@ -234,11 +256,11 @@ struct HistogramPanelSDR: View {
                 } else {
                     Text("Histogram unavailable")
                         .font(.caption)
-                        .foregroundStyle(.gray)
+                        .foregroundStyle(Color.white.opacity(0.65))
                 }
             }
             .frame(maxWidth: .infinity)
-            .aspectRatio(3, contentMode: .fit)   // drawing area: width = 3 × height
+            .frame(height: canvasHeight)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .padding(.horizontal, 12)
             .padding(.bottom, 8)
@@ -332,18 +354,32 @@ struct HistogramCanvasCompact: View {
             // SDR/HDR labels.
             HStack(spacing: 0) {
                 Text("SDR")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(.white.opacity(0.8))
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.trailing, 4)
                 
                 Text("HDR")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundColor(.white.opacity(0.8))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.leading, 4)
             }
             .padding(.top, 4)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(mode == .hdrInput ? "HDR input histogram" : "Tonemapped SDR histogram")
+        .accessibilityValue(accessibilitySummary)
+    }
+
+    /// What the histogram is read for, in words: how far the input goes above white, how much clips.
+    private var accessibilitySummary: String {
+        switch mode {
+        case .hdrInput:
+            return String(format: "Peak %.1f stops above SDR white", log2(max(viewModel.measuredHeadroomRaw, 1)))
+        case .sdrOutput:
+            guard let s = viewModel.clippingStats, s.total > 0 else { return "" }
+            return "\(formatPercentTwoSig(Double(s.clipped) / Double(s.total) * 100)) of pixels clipped"
         }
     }
     
@@ -565,7 +601,7 @@ struct HistogramCanvasCompact: View {
 
 #Preview {
     VStack(spacing: 0) {
-        HistogramView(viewModel: MainViewModel(), panelWidth: 300)
+        HistogramView(viewModel: MainViewModel(), panelWidth: 300, availableHeight: 800)
         Divider()
     }
     .frame(height: 800)

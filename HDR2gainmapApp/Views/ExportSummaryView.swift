@@ -25,16 +25,16 @@ struct ExportSummaryView: View {
             
             // Summary stats
             VStack(spacing: 16) {
-                StatRow(label: "Total", value: "\(results.total)", color: .primary)
-                StatRow(label: "Succeeded", value: "\(results.successCount)", color: .green)
+                StatRow(label: "Total", value: "\(results.total)")
+                StatRow(label: "Succeeded", value: "\(results.successCount)")
                 if results.skippedCount > 0 {
-                    StatRow(label: "Skipped", value: "\(results.skippedCount)", color: .orange)
+                    StatRow(label: "Skipped", value: "\(results.skippedCount)")
                 }
                 if results.failedCount > 0 {
-                    StatRow(label: "Failed", value: "\(results.failedCount)", color: .red)
+                    StatRow(label: "Failed", value: "\(results.failedCount)")
                 }
                 if results.cancelled && results.notProcessedCount > 0 {
-                    StatRow(label: "Not processed", value: "\(results.notProcessedCount)", color: .secondary)
+                    StatRow(label: "Not processed", value: "\(results.notProcessedCount)")
                 }
             }
             .padding(.vertical, 20)
@@ -46,7 +46,6 @@ struct ExportSummaryView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Skipped Files (Invalid HDR):")
                         .font(.headline)
-                        .foregroundStyle(.orange)
                     
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) {
@@ -80,13 +79,16 @@ struct ExportSummaryView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Transparent Areas Exported as Black:")
                         .font(.headline)
-                        .foregroundStyle(.orange)
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(results.flattened, id: \.self) { fileName in
-                                Label(fileName, systemImage: "exclamationmark.triangle")
-                                    .font(.subheadline)
+                                Label {
+                                    Text(fileName)
+                                } icon: {
+                                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                                }
+                                .font(.subheadline)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -106,7 +108,6 @@ struct ExportSummaryView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Failed Files:")
                         .font(.headline)
-                        .foregroundStyle(.red)
                     
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) {
@@ -117,7 +118,7 @@ struct ExportSummaryView: View {
                                         .fontWeight(.medium)
                                     Text(failure.reason)
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.detailText)
                                 }
                                 .padding(.vertical, 4)
                                 
@@ -141,7 +142,6 @@ struct ExportSummaryView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Succeeded Files:")
                         .font(.headline)
-                        .foregroundStyle(.green)
                     
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(results.succeeded, id: \.self) { fileName in
@@ -183,21 +183,20 @@ struct ExportSummaryView: View {
 struct StatRow: View {
     let label: String
     let value: String
-    let color: Color
     
     var body: some View {
         HStack {
             Text(label)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.detailText)
             Spacer()
             Text(value)
                 .font(.title3)
                 .fontWeight(.semibold)
-                .foregroundStyle(color)
                 .monospacedDigit()
         }
         .padding(.horizontal, 20)
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -301,6 +301,47 @@ class MainViewModel {
             }
         }
     }
+
+    /// Opens a folder from File ▸ Open Recent. One that is gone (deleted, or on a disk that is not
+    /// connected) is reported; it stays in the list, since the disk may come back.
+    func openRecentFolder(_ entry: RecentFolders.Entry) {
+        guard !isExporting else { return }
+        guard let url = RecentFolders.shared.resolve(entry), url.startAccessingSecurityScopedResource() else {
+            showNotice(title: "Folder Not Found",
+                       message: "“\(entry.name)” can't be opened. It may have been deleted, or its disk may not be "
+                           + "connected. Last location:\n\n\(entry.path)")
+            return
+        }
+        Task {
+            await loadImagesFromFolder(url)
+            if inputFolderURL == url {
+                scopedFolderURL?.stopAccessingSecurityScopedResource()   // the previous recent folder
+                scopedFolderURL = url
+            } else {
+                url.stopAccessingSecurityScopedResource()   // not opened (e.g. no images in it)
+            }
+        }
+    }
+
+    /// Folder opened through its bookmark: its access is kept for as long as its images are on screen.
+    private var scopedFolderURL: URL?
+
+    /// Opens a folder dropped on the window. Files are refused: the sandbox grants access to the dropped
+    /// item only, so the rest of a file's folder could not be read.
+    func openDroppedFolder(_ urls: [URL]) -> Bool {
+        guard !isExporting, let url = urls.first,
+              (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { return false }
+        Task { await loadImagesFromFolder(url) }
+        return true
+    }
+
+    /// Whether a key event in `window` is meant for this session: its own window or its auxiliary ones.
+    func ownsKeyEvents(in window: NSWindow?) -> Bool {
+        guard let window else { return false }
+        return (window.delegate as? SessionWindowGuard.Coordinator)?.viewModel === self
+            || window === legendWindowController?.window
+            || window === tonemapHelpWindowController?.window
+    }
     
     /// Loads all HDR PNG images from the selected folder.
     ///
@@ -329,10 +370,17 @@ class MainViewModel {
                 return []
             }
 
+            cancelAutoTune()   // a running batch works on the images about to be replaced
+
             // Create HDRImage objects without triggering thumbnail generation yet.
             self.images = pngFiles.map { HDRImage(url: $0, loadThumbnailImmediately: false) }
             self.inputFolderURL = folderURL
+            if let scoped = scopedFolderURL, scoped != folderURL {
+                scoped.stopAccessingSecurityScopedResource()   // the recent folder being replaced
+                scopedFolderURL = nil
+            }
             UserDefaults.standard.set(folderURL.path, forKey: Self.lastInputFolderKey)
+            RecentFolders.shared.note(folderURL)
             self.previewStates.removeAll() // drop any prior folder's per-image preview view-states
             self.autosaveCarryOver = []
 

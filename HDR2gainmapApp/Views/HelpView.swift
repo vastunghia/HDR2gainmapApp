@@ -52,7 +52,7 @@ struct HelpBlockView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(items, id: \.self) { item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("•").foregroundStyle(.secondary)
+                        Text("•").foregroundStyle(Color.detailText)
                         Text(HelpInline.attributed(item))
                             .font(.callout)
                             .fixedSize(horizontal: false, vertical: true)
@@ -64,7 +64,7 @@ struct HelpBlockView: View {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(idx + 1).").foregroundStyle(.secondary).monospacedDigit()
+                        Text("\(idx + 1).").foregroundStyle(Color.detailText).monospacedDigit()
                         Text(HelpInline.attributed(item))
                             .font(.callout)
                             .fixedSize(horizontal: false, vertical: true)
@@ -87,7 +87,7 @@ struct HelpBlockView: View {
                     .frame(width: 3)
                 Text(HelpInline.attributed(text))
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

@@ -80,7 +80,7 @@ struct ClippingLegendContentView: View {
                         VStack(spacing: 12) {
                             Text("Additive Color Model (RGB)")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.detailText)
 
                             // RGB diagram with fixed aspect ratio
                             RGBDiagramView(stats: stats)
@@ -88,6 +88,13 @@ struct ClippingLegendContentView: View {
                                 .frame(maxWidth: 300)
                                 .background(Color.black)
                                 .cornerRadius(8)
+                                .accessibilityHidden(true)   // same numbers as the table below
+
+                            Text("On the preview, pixels clipped in all three channels are painted black instead of white.")
+                                .font(.caption)
+                                .foregroundStyle(Color.detailText)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         .frame(maxWidth: .infinity)   // center the diagram block
                         .padding(.top)  // Add top padding since we removed the header
@@ -106,15 +113,15 @@ struct ClippingLegendContentView: View {
                                     .frame(width: 24) // Color swatch width
                                 Text("Category")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.detailText)
                                 Spacer()
                                 Text("with luma < 1")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.detailText)
                                     .frame(width: 90, alignment: .trailing)
                                 Text("with luma clipped")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.detailText)
                                     .frame(width: 90, alignment: .trailing)
                             }
                             .padding(.horizontal, 12)
@@ -178,16 +185,16 @@ struct ClippingLegendContentView: View {
                             
                             // ✅ All channels (aligned to second column)
                             HStack(spacing: 12) {
-                                // Color swatch (white = R+G+B fully clipped)
+                                // Color swatch: black, as the overlay paints R+G+B fully clipped
                                 RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.white)
+                                    .fill(Color.black)
                                     .frame(width: 24, height: 24)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 4)
                                             .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1)
                                     )
                                 
-                                Text("White (R+G+B)")
+                                Text("All (R+G+B)")
                                     .font(.subheadline)
                                 
                                 Spacer()
@@ -206,7 +213,7 @@ struct ClippingLegendContentView: View {
                                     if stats.white > 0 {
                                         Text(formatPercentTwoSig(Double(stats.white) / Double(stats.total) * 100))
                                             .font(.caption2)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.detailText)
                                             .monospacedDigit()
                                     } else {
                                         Text(" ")
@@ -238,13 +245,13 @@ struct ClippingLegendContentView: View {
                 VStack(spacing: 16) {
                     Image(systemName: "chart.bar.xaxis")
                         .font(.system(size: 48))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                     Text("No clipping statistics available")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Text("Enable 'Show clipped pixels' to see detailed statistics")
+                        .foregroundStyle(Color.detailText)
+                    Text("Select a valid HDR image to see how many of its pixels clip")
                         .font(.caption)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(Color.detailText)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                 }
@@ -290,7 +297,7 @@ struct TwoColumnStatRow: View {
                 if brightCount > 0 {
                     Text(formatPercentTwoSig(Double(brightCount) / Double(total) * 100))
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                         .monospacedDigit()
                 } else {
                     Text(" ")
@@ -309,7 +316,7 @@ struct TwoColumnStatRow: View {
                 if dimCount > 0 {
                     Text(formatPercentTwoSig(Double(dimCount) / Double(total) * 100))
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                         .monospacedDigit()
                 } else {
                     Text(" ")
@@ -319,6 +326,9 @@ struct TwoColumnStatRow: View {
             .frame(width: 90, alignment: .trailing)
         }
         .padding(.horizontal, 12)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue("\(brightCount.formatted()) with luma below 1, \(dimCount.formatted()) with luma clipped")
     }
 }
 
@@ -372,7 +382,7 @@ struct RGBDiagramView: View {
             let primaryLabelFont = Font.system(size: 12, weight: .bold)
             let secondaryLabelFont = Font.system(size: 11, weight: .semibold)
 
-            // Single-channel % (in the pure lobes, white text on the dark background).
+            // Single-channel % (in the pure lobes: white text, black on the bright green).
             // R (top)
             context.draw(
                 Text(pct(stats.redOnly + stats.redDim)).font(primaryLabelFont).foregroundColor(.white),
@@ -380,7 +390,7 @@ struct RGBDiagramView: View {
             )
             // G (bottom-left)
             context.draw(
-                Text(pct(stats.greenOnly + stats.greenDim)).font(primaryLabelFont).foregroundColor(.white),
+                Text(pct(stats.greenOnly + stats.greenDim)).font(primaryLabelFont).foregroundColor(.black),
                 at: CGPoint(x: center.x - radius * 1.1, y: center.y + radius * 0.77)
             )
             // B (bottom-right)

@@ -13,11 +13,12 @@ struct ComparisonHelpView: View {
 
             Text("""
                  Drag a preview from “Available previews” onto the left or right half of the image \
-                 to choose what each side shows. Drag the divider to move the split.
+                 to choose what each side shows, or pick it from the menu at the top of that side. Drag \
+                 the divider to move the split.
 
                  Click the image to zoom toward a point, click again to reset, and drag to pan.
                  """)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.detailText)
                 .fixedSize(horizontal: false, vertical: true)
 
             Toggle("Do not show again", isOn: $dontShowAgain)

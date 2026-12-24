@@ -20,6 +20,7 @@ struct HDR2gainmapApp: App {
             ContentView()
         }
         .commands {
+            OpenFolderCommands()
             SettingsProfileCommands()
             AppInfoCommands()
             HelpMenuCommands()
@@ -56,6 +57,35 @@ private struct MainViewModelFocusedKey: FocusedValueKey {
     typealias Value = MainViewModel
 }
 
+/// File ▸ Open Folder… / Open Recent, acting on the frontmost window's view model.
+struct OpenFolderCommands: Commands {
+    @FocusedValue(\.mainViewModel) private var viewModel
+    private let recents = RecentFolders.shared
+
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            Button("Open Folder…") {
+                viewModel?.selectInputFolder()
+            }
+            .keyboardShortcut("o", modifiers: [.command])
+            // Not while exporting: it would replace the images under the running batch.
+            .disabled(viewModel == nil || (viewModel?.isExporting ?? false))
+
+            Menu("Open Recent") {
+                ForEach(recents.entries) { entry in
+                    Button(recents.title(of: entry)) {
+                        viewModel?.openRecentFolder(entry)
+                    }
+                    .disabled(viewModel == nil || (viewModel?.isExporting ?? false))
+                }
+                Divider()
+                Button("Clear Menu") { recents.clear() }
+                    .disabled(recents.entries.isEmpty)
+            }
+        }
+    }
+}
+
 /// File ▸ Export/Import Settings, acting on the frontmost window's view model.
 struct SettingsProfileCommands: Commands {
     @FocusedValue(\.mainViewModel) private var viewModel
@@ -71,7 +101,6 @@ struct SettingsProfileCommands: Commands {
             Button("Open Tone-Mapping Parameters…") {
                 viewModel?.importSettingsProfile()
             }
-            .keyboardShortcut("o", modifiers: [.command])
             // Not while exporting: opening a profile reloads the folder under the running batch.
             .disabled(viewModel == nil || (viewModel?.isExporting ?? false))
         }

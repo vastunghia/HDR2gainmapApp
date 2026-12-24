@@ -141,7 +141,7 @@ struct TonemapHelpView: View {
                  base alone. How that SDR base is produced is what these controls govern.
                  """)
             .font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.detailText)
         }
     }
 
@@ -151,7 +151,7 @@ struct TonemapHelpView: View {
                 .font(.headline)
             Text(Self.attributed(body))
                 .font(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.detailText)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

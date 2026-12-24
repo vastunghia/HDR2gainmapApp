@@ -31,6 +31,8 @@ struct ContentView: View {
             }
             SessionCoordinator.shared.activeViewModel = viewModel
         }
+        // A folder dropped anywhere on the window opens it, on the start screen as in the main view.
+        .dropDestination(for: URL.self) { urls, _ in viewModel.openDroppedFolder(urls) }
         // Intercept the window's close button: stop a running export first, and flush the autosave.
         .background(SessionWindowGuard(viewModel: viewModel))
         // Expose this window's view model to the menu commands (File ▸ Export/Import Settings),
@@ -59,7 +61,7 @@ struct FolderSelectionView: View {
             } else {
                 Image(systemName: "photo.stack")
                     .font(.system(size: 80))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
             }
 
             VStack(spacing: 4) {
@@ -68,13 +70,13 @@ struct FolderSelectionView: View {
                     .fontWeight(.bold)
                 Text("HDR Gain Mapper")
                     .font(.title3)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
             }
 
             VStack(spacing: 12) {
-                Text("Select a folder containing HDR PNG/TIFF images to get started")
+                Text("Select a folder containing HDR PNG/TIFF images to get started, or drop it here")
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                     .multilineTextAlignment(.center)
 
                 Button(action: {
@@ -91,7 +93,7 @@ struct FolderSelectionView: View {
             VStack(spacing: 12) {
                 Text("…or open previously saved tone-mapping parameters for a folder of HDR PNG/TIFF images")
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                     .multilineTextAlignment(.center)
 
                 Button(action: {
@@ -135,12 +137,12 @@ struct MainInterfaceView: View {
         ReconstructionErrorMetric.worstChannel.rawValue
     @State private var showComparisonHelp = false
 
-    /// A preview-mode chip — identical in both modes. In Single it's tappable (selected highlighted);
-    /// in Compare it's draggable onto a half of the preview.
+    /// A preview-mode chip — identical in both modes. In Single it's a button (selected highlighted);
+    /// in Compare it's draggable onto a half of the preview (the menus on the image do the same).
     @ViewBuilder
     private func previewChip(_ mode: PreviewMode) -> some View {
         let isSelected = !viewModel.isComparison && viewModel.previewMode == mode
-        let chip = Text(mode.displayName)
+        let label = Text(mode.displayName)
             .font(.caption)
             .foregroundStyle(isSelected ? Color.white : Color.primary)
             .padding(.horizontal, 10)
@@ -148,28 +150,38 @@ struct MainInterfaceView: View {
             .background(Capsule().fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.15)))
             .overlay(Capsule().strokeBorder(.secondary.opacity(0.3), lineWidth: 0.5))
             .contentShape(Capsule())
+            .contentShape(.focusEffect, Capsule())
 
         if viewModel.isComparison {
             // Open-hand cursor reminds the user these chips are dragged onto a half, not clicked.
-            chip.draggable(mode.rawValue)
+            label.draggable(mode.rawValue)
                 .cursor(.openHand)
+                .accessibilityAction(named: "Show on Left") { viewModel.assignComparison(mode, toLeft: true) }
+                .accessibilityAction(named: "Show on Right") { viewModel.assignComparison(mode, toLeft: false) }
         } else {
-            chip.onTapGesture {
+            Button {
                 viewModel.previewMode = mode
                 viewModel.handlePreviewModeChange()
+            } label: {
+                label
             }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
     }
 
     var body: some View {
         GeometryReader { geometry in
+            // The stored width may be too large for this window (dragged in a wider one).
+            let panelWidth = max(minRightPanelWidth,
+                                 min(CGFloat(rightPanelWidth), geometry.size.width - DraggableDivider.minLeftWidth))
             HStack(spacing: 0) {
                 // Left: preview + thumbnail bar.
                 VStack(alignment: .leading, spacing: 0) {
                     // Single vs Compare (double view) switch.
                     Text("Select preview mode")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                         .padding(.horizontal, 12)
                         .padding(.top, 8)
 
@@ -193,10 +205,10 @@ struct MainInterfaceView: View {
                     // Preview selector: the same chips in both modes (no layout jump). In Single a
                     // click selects the view; in Compare each chip is dragged onto a half.
                     Text(viewModel.isComparison
-                         ? "Available previews - Drag and Drop buttons to compare two preview types"
+                         ? "Available previews - Drag them onto the image, or use the menus at its top corners"
                          : "Available previews")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                         .padding(.horizontal, 12)
                         .padding(.top, 10)
 
@@ -246,7 +258,7 @@ struct MainInterfaceView: View {
                 // Draggable divider
                 DraggableDivider(
                     panelWidth: Binding(
-                        get: { CGFloat(rightPanelWidth) },
+                        get: { panelWidth },
                         set: { rightPanelWidth = Double($0) }
                     ),
                     minWidth: minRightPanelWidth,
@@ -256,11 +268,12 @@ struct MainInterfaceView: View {
 
                 // Right: histograms + controls.
                 VStack(spacing: 0) {
-                    HistogramView(viewModel: viewModel, panelWidth: CGFloat(rightPanelWidth))
+                    HistogramView(viewModel: viewModel, panelWidth: panelWidth,
+                                  availableHeight: geometry.size.height)
                     Divider()
-                    ControlPanel(viewModel: viewModel, panelWidth: CGFloat(rightPanelWidth))
+                    ControlPanel(viewModel: viewModel, panelWidth: panelWidth)
                 }
-                .frame(width: CGFloat(rightPanelWidth))
+                .frame(width: panelWidth)
             }
             .overlay {
                 // Export progress overlay (on top of everything).
@@ -274,11 +287,12 @@ struct MainInterfaceView: View {
             }
             // ←/→ navigate to the previous/next image (stops at the edges).
             .arrowKeyNavigation(
+                isActive: { viewModel.ownsKeyEvents(in: $0) },
                 onLeft:  { viewModel.advanceSelection(by: -1) },
                 onRight: { viewModel.advanceSelection(by: 1) }
             )
             // M marks / unmarks the current image as "ready for export".
-            .markKeyShortcut { viewModel.toggleMarkForSelected() }
+            .markKeyShortcut(isActive: { viewModel.ownsKeyEvents(in: $0) }) { viewModel.toggleMarkForSelected() }
             // Switching mono ↔ RGB gain map, or its resolution (1× ↔ ½×), in Settings changes the
             // "Gain Map" / "Final Output" previews; the cache key folds both prefs in, so a re-render
             // picks the right variant. Covers single and Compare views and shows the loading spinner.
@@ -289,6 +303,8 @@ struct MainInterfaceView: View {
             // cache key the same way.
             .onChange(of: reconstructionErrorMetric) { viewModel.refreshAfterGainMapSettingChange() }
         }
+        // Below this the preview has no room left next to the controls.
+        .frame(minWidth: 960, minHeight: 640)
     }
 }
 
@@ -298,6 +314,9 @@ struct DraggableDivider: View {
     let minWidth: CGFloat
     let maxWidth: CGFloat
     let totalWidth: CGFloat
+
+    /// Room always left for the preview side.
+    static let minLeftWidth: CGFloat = 400
 
     @State private var isDragging = false
 
@@ -324,8 +343,7 @@ struct DraggableDivider: View {
                         let newWidth = panelWidth - value.translation.width
 
                         // Clamp between min and max, and ensure left panel has minimum space
-                        let minLeftPanelWidth: CGFloat = 400
-                        let maxAllowedWidth = min(maxWidth, totalWidth - minLeftPanelWidth)
+                        let maxAllowedWidth = min(maxWidth, totalWidth - Self.minLeftWidth)
 
                         panelWidth = max(minWidth, min(maxAllowedWidth, newWidth))
                     }

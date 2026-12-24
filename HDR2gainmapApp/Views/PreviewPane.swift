@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreTransferable
 
 /// Shows the current image preview along with loading/error states and a metadata bar.
 struct PreviewPane: View {
@@ -27,6 +28,13 @@ struct PreviewPane: View {
                         ZStack {
                             previewContent(in: geo.size)
                                 .frame(width: geo.size.width, height: geo.size.height)
+                                .accessibilityElement()
+                                .accessibilityAddTraits(.isImage)
+                                .accessibilityLabel(previewDescription)
+                                .accessibilityAction(named: viewModel.isZoomed ? "Zoom Out" : "Zoom In") {
+                                    if viewModel.isZoomed { viewModel.resetZoom() }
+                                    else { viewModel.zoom(toUnitPoint: CGPoint(x: 0.5, y: 0.5)) }
+                                }
                             if viewModel.isComparison {
                                 comparisonOverlays(in: geo.size)
                             }
@@ -48,7 +56,7 @@ struct PreviewPane: View {
                         .onContinuousHover(coordinateSpace: .local) { phase in
                             updateHoverCursor(phase, in: geo.size)
                         }
-                        .dropDestination(for: String.self) { items, location in
+                        .dropDestination(for: PreviewDropItem.self) { items, location in
                             handleDrop(items, at: location, in: geo.size)
                         }
                     }
@@ -104,7 +112,7 @@ struct PreviewPane: View {
                                 .tint(.secondary)
                             Text("Loading image...")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.detailText)
                         }
                         .transition(.opacity)
                     } else if let error = viewModel.previewError {
@@ -121,13 +129,13 @@ struct PreviewPane: View {
                                 
                                 Text(error)
                                     .font(.body)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.detailText)
                                     .multilineTextAlignment(.center)
                                     .padding(.horizontal, 40)
                                 
                                 Text("This image cannot be processed or exported. Please ensure it's a valid HDR PNG/TIFF with a PQ or HLG transfer function (e.g. Display P3 PQ or BT.2020 PQ).")
                                     .font(.caption)
-                                    .foregroundStyle(.tertiary)
+                                    .foregroundStyle(Color.detailText)
                                     .multilineTextAlignment(.center)
                                     .padding(.horizontal, 40)
                                     .padding(.top, 4)
@@ -140,10 +148,10 @@ struct PreviewPane: View {
                     VStack(spacing: 16) {
                         Image(systemName: "photo.stack")
                             .font(.system(size: 48))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(Color.detailText)
                         Text("Select an image to preview")
                             .font(.headline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.detailText)
                     }
                 }
             }
@@ -156,6 +164,14 @@ struct PreviewPane: View {
                     .id(selectedImage.id)
             }
         }
+    }
+
+    /// The preview in words, for VoiceOver.
+    private var previewDescription: String {
+        let views = viewModel.isComparison
+            ? "\(viewModel.comparisonLeftMode.displayName) compared with \(viewModel.comparisonRightMode.displayName)"
+            : viewModel.previewMode.displayName
+        return "\(viewModel.selectedImage?.fileName ?? "Image"), \(views)"
     }
 
     /// Coordinate space name for the preview area (used by the divider grip drag).
@@ -206,17 +222,6 @@ struct PreviewPane: View {
     /// Per-side labels + the draggable divider, drawn on top of the comparison render.
     @ViewBuilder
     private func comparisonOverlays(in size: CGSize) -> some View {
-        // Labels (non-interactive) at the top of each half.
-        ZStack(alignment: .topLeading) {
-            Color.clear
-            comparisonLabel(viewModel.comparisonLeftMode.displayName).padding(8)
-        }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
-        .overlay(alignment: .topTrailing) {
-            comparisonLabel(viewModel.comparisonRightMode.displayName).padding(8)
-        }
-        .allowsHitTesting(false)
-
         // Divider line (non-interactive) at the split, clamped to the image's horizontal extent.
         let dividerX = clampedSplit(in: size) * size.width
         Rectangle()
@@ -236,6 +241,14 @@ struct PreviewPane: View {
                     .foregroundStyle(.black)
             )
             .shadow(color: .black.opacity(0.4), radius: 2)
+            .accessibilityElement()
+            .accessibilityLabel("Comparison divider")
+            .accessibilityValue("\(Int((dividerX / max(size.width, 1) * 100).rounded()))%")
+            .accessibilityAdjustableAction { direction in
+                let range = comparisonSplitRange(in: size)
+                let step: CGFloat = direction == .increment ? 0.05 : -0.05
+                viewModel.comparisonSplit = min(max(clampedSplit(in: size) + step, range.lowerBound), range.upperBound)
+            }
             .position(x: dividerX, y: size.height / 2)
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.previewSpace))
@@ -245,6 +258,15 @@ struct PreviewPane: View {
                                                             range.lowerBound), range.upperBound)
                     }
             )
+
+        // At the top of each half, a menu with the name of its view: shows it and changes it.
+        HStack(alignment: .top) {
+            comparisonMenu(side: "Left", current: viewModel.comparisonLeftMode, toLeft: true)
+            Spacer(minLength: 8)
+            comparisonMenu(side: "Right", current: viewModel.comparisonRightMode, toLeft: false)
+        }
+        .padding(8)
+        .frame(width: size.width, height: size.height, alignment: .top)
     }
 
     /// Horizontal fraction range [lo, hi] of the view where the image is actually drawn, used to keep
@@ -267,23 +289,48 @@ struct PreviewPane: View {
         return min(max(viewModel.comparisonSplit, r.lowerBound), r.upperBound)
     }
 
-    private func comparisonLabel(_ text: String) -> some View {
-        Text(text)
+    private func comparisonMenu(side: String, current: PreviewMode, toLeft: Bool) -> some View {
+        Menu {
+            Picker("\(side) Side", selection: Binding(
+                get: { current },
+                set: { viewModel.assignComparison($0, toLeft: toLeft) }
+            )) {
+                ForEach(PreviewMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Text("\(current.displayName)  \(Image(systemName: "chevron.down"))")
             .font(.caption)
             .fontWeight(.medium)
             .foregroundStyle(.white)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(.black.opacity(0.5)))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            // Dark enough for white text over a white image (4.5:1 needs at least 0.54).
+            .background(Capsule().fill(.black.opacity(0.65)))
+            .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityElement(children: .combine)   // else the text and the arrow are two buttons
+        .accessibilityLabel("\(side) side")
+        .accessibilityValue(current.displayName)
     }
 
-    /// Handles a chip dropped onto the preview: assigns it to the left or right half by drop x.
-    private func handleDrop(_ items: [String], at location: CGPoint, in size: CGSize) -> Bool {
-        guard viewModel.isComparison,
-              let raw = items.first,
-              let mode = PreviewMode(rawValue: raw) else { return false }
-        viewModel.assignComparison(mode, toLeft: location.x < size.width / 2)
-        return true
+    /// Handles a drop onto the preview: a chip is assigned to the left or right half by drop x (Compare
+    /// only), a folder is opened as anywhere else on the window.
+    private func handleDrop(_ items: [PreviewDropItem], at location: CGPoint, in size: CGSize) -> Bool {
+        switch items.first {
+        case .chip(let rawValue):
+            guard viewModel.isComparison, let mode = PreviewMode(rawValue: rawValue) else { return false }
+            viewModel.assignComparison(mode, toLeft: location.x < size.width / 2)
+            return true
+        case .file(let url):
+            return viewModel.openDroppedFolder([url])
+        case nil:
+            return false
+        }
     }
 
     /// Reference image extent (pixels) for gesture geometry: a comparison side in Compare mode, else
@@ -399,6 +446,19 @@ struct PreviewPane: View {
     }
 }
 
+/// What can be dropped on the preview. One type for both: the innermost drop destination takes the whole
+/// drag, so one for chips only would swallow the folders meant for the window's own destination.
+enum PreviewDropItem: Transferable {
+    case chip(String)
+    case file(URL)
+
+    static var transferRepresentation: some TransferRepresentation {
+        // The URL first: Finder drags carry a plain-text name too.
+        ProxyRepresentation(importing: { (url: URL) in PreviewDropItem.file(url) })
+        ProxyRepresentation(importing: { (text: String) in PreviewDropItem.chip(text) })
+    }
+}
+
 /// Displays lightweight metadata for the selected HDR image.
 struct MetadataBar: View {
     let image: HDRImage
@@ -413,80 +473,20 @@ struct MetadataBar: View {
             Divider()
             
             if let metadata = metadata {
-                HStack(spacing: 20) {
-                    if metadata.colorSpace != "Unknown" {
-                        MetadataItem(
-                            icon: "paintpalette",
-                            label: "Color Space",
-                            value: metadata.colorSpace
-                        )
-                    }
-                    
-                    if metadata.transferFunction != "Unknown" {
-                        MetadataItem(
-                            icon: "waveform.path",
-                            label: "Transfer",
-                            value: metadata.transferFunction
-                        )
-                    } else {
-                        MetadataItem(
-                            icon: "waveform.path",
-                            label: "Transfer",
-                            value: metadata.transferFunction,
-                            valueColor: .red
-                        )
-                    }
-                    
-                    if metadata.width > 0 && metadata.height > 0 {
-                        MetadataItem(
-                            icon: "rectangle.grid.2x2",
-                            label: "Resolution",
-                            value: metadata.resolutionString
-                        )
-                    }
-                    
-                    if metadata.bitDepth > 0 {
-                        MetadataItem(
-                            icon: "square.stack.3d.up",
-                            label: "Bit Depth",
-                            value: metadata.bitDepthString
-                        )
-                    }
-                    
-                    MetadataItem(
-                        icon: "sun.max",
-                        label: "Headroom",
-                        value: String(format: "%.1f", headroomRaw) + " (" + String(format: "%.1f", log2(headroomRaw)) + " stops)"
-                    )
-
-                    if metadata.fileSize > 0 {
-                        MetadataItem(
-                            icon: "doc",
-                            label: "File Size",
-                            value: metadata.fileSizeString
-                        )
-                    }
-
-                    if transparentFraction > 0 {
-                        MetadataItem(
-                            icon: "exclamationmark.triangle",
-                            label: "Transparent",
-                            value: HDRProcessor.transparentPercentString(transparentFraction) + " → black",
-                            valueColor: .orange
-                        )
-                        .help("This image has transparent areas. The exported HEIC has no transparency: "
-                              + "they become black. Crop or fill them in your editor to avoid it.")
-                    }
+                // In a narrow window the decorative icons go first, so every value stays on one line.
+                ViewThatFits(in: .horizontal) {
+                    items(metadata, spacing: 20, showsIcons: true)
+                    items(metadata, spacing: 14, showsIcons: false)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             } else if loadError {
                 HStack {
                     Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                     Text("Metadata not available")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                 }
                 .padding(.vertical, 12)
             } else {
@@ -495,7 +495,7 @@ struct MetadataBar: View {
                         .scaleEffect(0.6)
                     Text("Loading metadata...")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                 }
                 .padding(.vertical, 12)
             }
@@ -515,6 +515,81 @@ struct MetadataBar: View {
             }
         }
     }
+
+    private func items(_ metadata: ImageMetadata, spacing: CGFloat, showsIcons: Bool) -> some View {
+        HStack(spacing: spacing) {
+            if metadata.colorSpace != "Unknown" {
+                MetadataItem(
+                    icon: "paintpalette",
+                    label: "Color Space",
+                    value: metadata.colorSpace
+                )
+            }
+
+            if metadata.transferFunction != "Unknown" {
+                MetadataItem(
+                    icon: "waveform.path",
+                    label: "Transfer",
+                    value: metadata.transferFunction
+                )
+            } else {
+                MetadataItem(
+                    icon: "exclamationmark.triangle.fill",
+                    label: "Transfer",
+                    value: metadata.transferFunction,
+                    iconColor: .red
+                )
+            }
+
+            if metadata.width > 0 && metadata.height > 0 {
+                MetadataItem(
+                    icon: "rectangle.grid.2x2",
+                    label: "Resolution",
+                    value: metadata.resolutionString
+                )
+            }
+
+            if metadata.bitDepth > 0 {
+                MetadataItem(
+                    icon: "square.stack.3d.up",
+                    label: "Bit Depth",
+                    value: metadata.bitDepthString
+                )
+            }
+
+            MetadataItem(
+                icon: "sun.max",
+                label: "Headroom",
+                value: String(format: "%.1f", headroomRaw) + " (" + String(format: "%.1f", log2(headroomRaw)) + " stops)"
+            )
+
+            if metadata.fileSize > 0 {
+                MetadataItem(
+                    icon: "doc",
+                    label: "File Size",
+                    value: metadata.fileSizeString
+                )
+            }
+
+            if transparentFraction > 0 {
+                MetadataItem(
+                    icon: "exclamationmark.triangle",
+                    label: "Transparent",
+                    value: HDRProcessor.transparentPercentString(transparentFraction) + " → black",
+                    iconColor: .orange
+                )
+                .help("This image has transparent areas. The exported HEIC has no transparency: "
+                      + "they become black. Crop or fill them in your editor to avoid it.")
+            }
+        }
+        .lineLimit(1)
+        .environment(\.showsMetadataIcons, showsIcons)
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether `MetadataItem` shows its decorative icon (a warning icon always shows).
+    @Entry var showsMetadataIcons = true
 }
 
 // MARK: - Implementation notes
@@ -541,37 +616,39 @@ struct EDRHeadroomIndicator: View {
             let current = screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1.0
             let potential = screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1.0
             HStack(spacing: 6) {
-                Image(systemName: "sun.max.trianglebadge.exclamationmark")
+                // The state is told by the symbol's shape as well as by its color: a plain sun when the
+                // display gives headroom, a warning badge when an HDR view gets none.
+                Image(systemName: !active || current > 1.01 ? "sun.max.fill" : "sun.max.trianglebadge.exclamationmark")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(!active ? Color.detailText : (current > 1.01 ? Color.green : Color.orange))
+                    .accessibilityHidden(true)
                 Text("Display Headroom (current / potential):")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                 if active {
                     HStack(spacing: 4) {
                         headroomValue(current)
-                        Text("/").font(.caption).foregroundStyle(.secondary)
+                        Text("/").font(.caption).foregroundStyle(Color.detailText)
                         headroomValue(potential)
                     }
                 } else {
                     Text("n/a / n/a")
                         .font(.caption)
                         .fontWeight(.medium)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.detailText)
                 }
                 Spacer(minLength: 0)
             }
+            .accessibilityElement(children: .combine)
         }
     }
 
-    /// One headroom value, e.g. "8.0 (3.0 stops)". Red when there's no headroom (1.0 / 0.0 stops),
-    /// green when EDR headroom is available.
+    /// One headroom value, e.g. "8.0 (3.0 stops)" — 1.0 (0.0 stops) means no headroom.
     private func headroomValue(_ value: CGFloat) -> some View {
         Text(String(format: "%.1f (%.1f stops)", value, log2(max(value, 1.0))))
             .font(.caption)
             .fontWeight(.medium)
             .monospacedDigit()
-            .foregroundStyle(value > 1.01 ? Color.green : Color.red)
     }
 }
 
@@ -582,25 +659,29 @@ struct MetadataItem: View {
     let icon: String
     let label: String
     let value: String
-    var valueColor: Color = .primary  // Optional override for the value text color.
+    var iconColor: Color? = nil  // Orange / red mark a value to look at; the text keeps its contrast.
+    @Environment(\.showsMetadataIcons) private var showsIcons
     
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(width: 16)
+            if showsIcons || iconColor != nil {
+                Image(systemName: icon)
+                    .font(.caption)
+                    .foregroundStyle(iconColor ?? .detailText)
+                    .frame(width: 16)
+                    .accessibilityHidden(true)
+            }
             
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Color.detailText)
                 Text(value)
                     .font(.caption)
-                    .foregroundStyle(valueColor)  // Use the custom color if provided.
                     .fontWeight(.medium)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 

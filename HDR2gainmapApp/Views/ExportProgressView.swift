@@ -42,7 +42,7 @@ struct ExportProgressView: View {
                     VStack(spacing: 4) {
                         Text("Current file:")
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.detailText)
                         Text(currentFile)
                             .font(.subheadline)
                             .fontWeight(.medium)

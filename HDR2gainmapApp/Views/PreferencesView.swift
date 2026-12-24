@@ -67,17 +67,19 @@ struct PreferencesView: View {
 
                         // Continuous (no `step`) so the track stays clean — a stepped slider draws
                         // dense tick marks that make the gray native track read as faint/disabled.
-                        Slider(value: $heicExportQuality, in: 0.5...1.0)
+                        Slider(value: $heicExportQuality, in: 0.5...1.0) { Text("HEIC Quality") }
+                            .labelsHidden()
+                            .accessibilityValue(String(format: "%.2f", heicExportQuality))
                             .controlSize(.large)
 
                         HStack {
                             Text("Lower")
                                 .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Color.detailText)
                             Spacer()
                             Text("Higher")
                                 .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Color.detailText)
                         }
                     }
                     .settingCard()
@@ -87,7 +89,7 @@ struct PreferencesView: View {
                          Higher quality produces larger files with better image fidelity.
                          """)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
 
                     Divider()
 
@@ -103,7 +105,7 @@ struct PreferencesView: View {
                          map settings below.
                          """)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
 
                     Divider()
 
@@ -127,17 +129,15 @@ struct PreferencesView: View {
                          highlight detail, where the gain map does most of its work.
                          """)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
 
                     // Kept in the layout (just transparent) when not applicable, so toggling the
                     // warning doesn't shift the rest of the window up or down.
-                    Label("""
+                    WarningNote(text: """
                           At half resolution, fine detail in the bright highlights of the \
                           reconstructed HDR (SDR + gain map) can be lost. Use Full if you \
                           want to preserve it.
-                          """, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
+                          """)
                         .opacity(effectiveSubsample != 1 ? 1 : 0)
                         .accessibilityHidden(effectiveSubsample == 1)
 
@@ -151,22 +151,20 @@ struct PreferencesView: View {
                     }
 
                     Text("""
-                         Stores a 3-channel (RGB) gain map instead of the default luma (monochrome) \
-                         one, giving per-channel HDR reconstruction. Computed by the app and \
-                         assembled as an ISO 21496-1 gain map.
+                         On (the default) stores a 3-channel (RGB) gain map, which rebuilds the HDR \
+                         image channel by channel. Off stores a single-channel luma (monochrome) \
+                         one. Both are ISO 21496-1 gain maps.
                          """)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
 
                     // Kept in the layout (just transparent) when not applicable, so toggling the
                     // warning doesn't shift the rest of the window up or down.
-                    Label("""
+                    WarningNote(text: """
                           A monochrome gain map scales all channels equally, so colors in the \
                           bright highlights of the reconstructed HDR can drift. An RGB gain map \
                           reconstructs each channel separately, keeping highlight colors truer.
-                          """, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
+                          """)
                         .opacity(!effectiveRGB ? 1 : 0)
                         .accessibilityHidden(effectiveRGB)
                 }
@@ -198,7 +196,7 @@ struct PreferencesView: View {
                          further. Click the image to zoom toward that spot, click again to reset.
                          """)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
 
                     Divider()
 
@@ -221,18 +219,20 @@ struct PreferencesView: View {
                             ),
                             in: 0...Double(autoClipValues.count - 1),
                             step: 1
-                        )
+                        ) { Text("Auto Tone-Mapping Clip Tolerance") }
+                        .labelsHidden()
+                        .accessibilityValue(String(format: "%g%%", autoClipTolerancePercent))
                         .controlSize(.large)
 
                         HStack(alignment: .top) {
                             Text("Darker, less clipped, blown SDR /\nMore detailed HDR")
                                 .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Color.detailText)
                                 .multilineTextAlignment(.leading)
                             Spacer()
                             Text("Brighter, more clipped, blown SDR /\nLess detailed HDR")
                                 .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                                .foregroundStyle(Color.detailText)
                                 .multilineTextAlignment(.trailing)
                         }
                     }
@@ -244,7 +244,7 @@ struct PreferencesView: View {
                          single channel of the SDR output.
                          """)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
 
                     Text("""
                          If you go for a clipped SDR, you may find that a way to reconstruct detail \
@@ -252,7 +252,7 @@ struct PreferencesView: View {
                          full-resolution) gain maps — see the two settings above.
                          """)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                 }
                 .padding(14)
             }
@@ -270,7 +270,7 @@ struct PreferencesView: View {
                          (at most once a day) and notifies you only if one is available.
                          """)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.detailText)
                 }
                 .padding(14)
 
@@ -310,12 +310,27 @@ struct PreferencesView: View {
     }
 }
 
+/// A caution under a setting: the orange symbol carries the warning, the text stays readable (orange
+/// text is under 2:1 on a light background).
+private struct WarningNote: View {
+    let text: String
+
+    var body: some View {
+        Label {
+            Text(text).foregroundStyle(Color.primary)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+        .font(.footnote)
+    }
+}
+
 private extension View {
     /// Uniform styling for a control's title label across all Preferences sections (HEIC Quality,
     /// Gain Map Resolution, Export RGB gain map, Zoom Level, Auto Tone-Mapping, Check for updates…), so
     /// sliders, segmented pickers and toggles all read consistently.
     func settingLabel() -> some View {
-        font(.subheadline).foregroundStyle(.secondary)
+        font(.subheadline).foregroundStyle(Color.detailText)
     }
 
     /// A subtle inset "card" around a slider control cluster (title + slider + end captions). macOS

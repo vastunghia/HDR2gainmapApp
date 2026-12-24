@@ -143,8 +143,11 @@ export an HDR PNG/TIFF → Controluce → a gain-map HEIC you can drop straight 
   whole folder to a portable JSON profile and re-apply them later — ideal for sharing a look or moving
   your work to another machine (only images you actually customized are stored; any images listed in
   the profile but missing from the folder are reported when opening it).
+- **Open Folder and Open Recent**: open another folder at any time from the **File menu** (⌘O), pick one
+  of the last ten from **Open Recent**, or drop a folder on the window.
 - **Fast thumbnail navigation**: browse images from the bottom thumbnail bar, or move to the
-  previous/next image with the **←/→ arrow keys** (the selected thumbnail scrolls into view).
+  previous/next image with the **←/→ arrow keys** (the selected thumbnail scrolls into view). While a
+  slider has the keyboard focus, the arrow keys adjust it instead.
 - **Thumbnail status badges**: a **"tone-mapping parameters modified"** badge flags thumbnails whose
   tone-mapping differs from the defaults, and a user-toggled **"ready for export"** flag (press the
   **M** key on the current image) lets you mark the shots you have finished — the flag is saved
@@ -360,7 +363,8 @@ view selector, so you can tell at a glance how much HDR range your display is cu
 ### Comparison slider
 
 Toggle the **Single / Compare** switch to put two views side by side, split by a draggable divider.
-Drag any of the view chips onto the left or right half to assign it (the prefilled pairing is
+Drag any of the view chips onto the left or right half to assign it, or pick a view from the menu at the
+top corner of that half (the prefilled pairing is
 *HDR Input* vs *Final Output*), then drag the divider to wipe between them — the quickest way to
 confirm the final output matches your intent. The divider is constrained to the image (it never
 strays into the letterbox), and switching between Single and Compare keeps your current zoom.
@@ -409,7 +413,7 @@ profile**, a small human-readable JSON file, and open it again later:
 > on another Mac or before a system update. In that case, check the preview before exporting.
 
 Both actions are available from the **File menu** (Save Tone-Mapping Parameters ⌘S / Open
-Tone-Mapping Parameters ⌘O), from the **Control Panel** (below the tone-mapping controls), and — for
+Tone-Mapping Parameters), from the **Control Panel** (below the tone-mapping controls), and — for
 opening — directly from the **start screen**, so you can reopen a folder straight from a saved profile.
 
 ## The Settings window
@@ -552,8 +556,8 @@ The overlay uses a **multi-color scheme** to identify which channels are clipped
 - **Primary colors** (Red, Green, Blue): Single channel clipping
 - **Secondary colors** (Yellow, Magenta, Cyan): Two-channel clipping
 - **Dim variants** (50% intensity): Channel clipping with luminance also at white
-- **Black**: All three channels clipped (maxRGB at the SDR white ceiling) — listed as *White (R+G+B)*
-  in the legend window, which follows the additive color model
+- **Black**: All three channels clipped (maxRGB at the SDR white ceiling) — listed as *All (R+G+B)*
+  in the legend window, whose diagram shows them as white, following the additive color model
 
 This allows precise diagnosis of clipping issues across the color gamut. A **Clipped Pixel Overlay
 Opacity** slider (by the histograms) fades the overlay from fully opaque down to hidden, so you can
@@ -570,7 +574,7 @@ clipping in the current image.
 - **Legend** — a color key (an RGB diagram) showing which overlay color corresponds to which clipped
   channel(s), matching the scheme above.
 - **Statistics** — per-category clipped-pixel **counts and percentages**: single-channel (R / G / B),
-  two-channel (Yellow / Magenta / Cyan), and all-three (white), each split into bright and **dim**
+  two-channel (Yellow / Magenta / Cyan), and all three, each split into bright and **dim**
   (luminance also at white) variants, plus a grand total of clipped pixels.
 
 The window stays open and updates live as you adjust the tone-mapping, so you can watch exactly how
