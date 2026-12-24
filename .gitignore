@@ -73,3 +73,6 @@ releases/
 build/
 screenshots/screenshot_sliders.png
 CLAUDE.md
+
+# Originals for Scripts/make_screenshots.swift: 600 MB, kept out of the (public) repository
+TestAssets/for_screenshots/*.png

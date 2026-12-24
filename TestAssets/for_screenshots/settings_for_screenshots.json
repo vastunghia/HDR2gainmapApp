@@ -1,0 +1,24 @@
+{
+  "appVersion" : "2.0.0",
+  "exportedAt" : "2026-06-07T06:46:19Z",
+  "folderName" : "for_screenshots",
+  "folderPath" : ".",
+  "images" : [
+    {
+      "fileName" : "5D3_0367-HDR.png",
+      "isMarked" : true,
+      "settings" : {
+        "tonemapRatio" : 0.40340853
+      }
+    },
+    {
+      "fileName" : "5D3_0372-HDR.png",
+      "settings" : {
+        "adjustTargetHeadroom" : true,
+        "targetHeadroom" : 1.078,
+        "tonemapRatio" : 0.81
+      }
+    }
+  ],
+  "schemaVersion" : 1
+}

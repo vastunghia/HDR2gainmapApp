@@ -11,7 +11,8 @@
 //
 // Needs, for the app it is run from (Terminal): System Settings > Privacy & Security > Accessibility and
 // Screen Recording. Hands off mouse and keyboard while it runs, about two minutes.
-// Photos: TestAssets/test_in.png and test_in_desert.png (Git LFS: `git lfs pull`).
+// Photos and their parameters: TestAssets/for_screenshots/. Only the parameters are in the repository: the photos
+// (600 MB) have to be copied there.
 
 import AppKit
 import ApplicationServices
@@ -23,26 +24,12 @@ import UniformTypeIdentifiers
 let windowSize = CGSize(width: 1280, height: 800)
 let bundleID = "it.vastunghia.HDR2gainmapApp.screenshots"
 let accentColor = "4"        // blue
-let folderName = "Alps and Oman"
-/// The photos of the folder: source, and part of it to keep (fractions of width and height; the glacier has
-/// transparent pixels along its edges).
-let photos: [(name: String, source: String, crop: CGRect)] = [
-    ("desert_tree", "test_in_desert.png", CGRect(x: 0, y: 0, width: 1, height: 1)),
-    ("desert_wide", "test_in_desert.png", CGRect(x: 0, y: 0.3, width: 1, height: 0.44)),
-    ("glacier", "test_in.png", CGRect(x: 0.01, y: 0.01, width: 0.98, height: 0.98)),
-    ("glacier_wide", "test_in.png", CGRect(x: 0.01, y: 0.18, width: 0.98, height: 0.43)),
-]
-/// Their parameters (stored values: `tonemapRatio` 0.85 is shown as 0.15), so that Auto, whose result depends
-/// on the macOS version, is not involved.
-let parameters: [String: Any] = [
-    "schemaVersion": 1, "appVersion": "screenshots", "exportedAt": "2026-01-01T00:00:00Z",
-    "folderName": folderName,
-    "images": [
-        ["fileName": "desert_tree.png", "settings": [String: Any](), "isMarked": true],
-        ["fileName": "glacier.png", "settings": ["tonemapRatio": 0.85], "isMarked": true],
-        ["fileName": "glacier_wide.png", "settings": ["tonemapRatio": 0.85]],
-    ],
-]
+/// Name the folder of the photos has in the images.
+let folderName = "Grossglockner 2025"
+/// The photo most images are taken with.
+let mainPhoto = "5D3_0372-HDR"
+/// Fixed, so that Auto, whose result depends on the macOS version, is not involved.
+let parametersFile = "settings_for_screenshots.json"
 let settings = ["-heicExportQuality", "0.95", "-gainMapRGB", "YES", "-gainMapSubsampleFactor", "1",
                 "-appleNativeMatch", "NO", "-pixelPeepZoomLevel", "200", "-autoClipTolerancePercent", "1",
                 "-automaticUpdateCheck", "YES", "-rightPanelWidth", "300",
@@ -316,35 +303,24 @@ if let path = options["--app"] {
     appURL = derived.appendingPathComponent("Build/Products/Release/Controluce.app")
 }
 
-/// Kept between runs: the same folder, already allowed to the app.
+/// The app opens a copy of the folder (on APFS it takes no space), with the name to show.
+let originals = repo.appendingPathComponent("TestAssets/for_screenshots")
 let photoFolder = repo.appendingPathComponent("build/screenshots-photos/\(folderName)")
-try? FileManager.default.createDirectory(at: photoFolder, withIntermediateDirectories: true)
-for photo in photos {
-    let file = photoFolder.appendingPathComponent(photo.name + ".png")
-    if FileManager.default.fileExists(atPath: file.path) { continue }
-    print("Preparing \(photo.name).png…")
-    let original = repo.appendingPathComponent("TestAssets/\(photo.source)")
-    guard let source = CGImageSourceCreateWithURL(original as CFURL, nil),
-          let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-        fail("cannot read TestAssets/\(photo.source): run `git lfs pull`")
-    }
-    if photo.crop == CGRect(x: 0, y: 0, width: 1, height: 1) {
-        do { try FileManager.default.copyItem(at: original, to: file) } catch { fail(error.localizedDescription) }
-        continue
-    }
-    let w = CGFloat(image.width), h = CGFloat(image.height)
-    let rect = CGRect(x: photo.crop.minX * w, y: photo.crop.minY * h, width: photo.crop.width * w, height: photo.crop.height * h).integral
-    guard let cropped = image.cropping(to: rect),
-          let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil)
-    else { fail("cannot prepare \(photo.name).png") }
-    CGImageDestinationAddImage(destination, cropped, nil)
-    guard CGImageDestinationFinalize(destination) else { fail("cannot prepare \(photo.name).png") }
-}
-var profile = parameters
-profile["folderPath"] = photoFolder.path
-let profileFile = photoFolder.deletingLastPathComponent().appendingPathComponent("parameters.json")
+let profileFile = photoFolder.appendingPathComponent(parametersFile)
+let photos = ((try? FileManager.default.contentsOfDirectory(atPath: originals.path)) ?? [])
+    .filter { $0.hasSuffix(".png") }.sorted()
 do {
-    try JSONSerialization.data(withJSONObject: profile, options: [.prettyPrinted, .sortedKeys]).write(to: profileFile)
+    let data = try Data(contentsOf: originals.appendingPathComponent(parametersFile))
+    let profile = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    let needed = (profile?["images"] as? [[String: Any]] ?? []).compactMap { $0["fileName"] as? String } + [mainPhoto + ".png"]
+    let missing = Set(needed).subtracting(photos).sorted()
+    if !missing.isEmpty { fail("copy the photos to \(originals.path) first; missing: " + missing.joined(separator: ", ")) }
+    // Made again each time: the photos may have changed.
+    try? FileManager.default.removeItem(at: photoFolder)
+    try FileManager.default.createDirectory(at: photoFolder, withIntermediateDirectories: true)
+    for name in photos + [parametersFile] {
+        try FileManager.default.copyItem(at: originals.appendingPathComponent(name), to: photoFolder.appendingPathComponent(name))
+    }
 } catch { fail(error.localizedDescription) }
 
 // MARK: - Session
@@ -376,7 +352,7 @@ func place(_ element: Element, at point: CGPoint, size: CGSize? = nil) {
 
 menu("File", "Open Tone-Mapping Parameters")
 openPanel(path: profileFile.path)
-openPanel()   // the folder, already selected
+openPanel()   // the folder of the photos, already selected: the parameters are next to them
 place(mainWindow, at: origin, size: windowSize)
 
 /// Shows a photo, and checks that it is the current one.
@@ -387,7 +363,7 @@ func show(_ photo: String) {
     click(thumbnail)
     _ = wait("the photo \(photo)") { title().contains("\(photo),") ? true : nil }
 }
-_ = wait("the thumbnails") { mainWindow.find("AXButton", photos.last!.name) }
+_ = wait("the thumbnails") { mainWindow.find("AXButton", (photos.last! as NSString).deletingPathExtension) }
 
 /// An element of the main window, by one of its texts.
 func item(_ text: String, _ role: String? = nil) -> Element {
@@ -404,15 +380,22 @@ func save(_ name: String, _ image: CGImage, _ area: CGRect) {
 
 // MARK: - The images
 
-show("glacier_wide")
+show(mainPhoto)
 menu("View", "Tonemapped SDR")
 let frame = mainWindow.frame
 /// Where the photo is shown, and the row under it.
 let toolbarHeight = wait("the toolbar") { mainWindow.find("AXToolbar") { _ in true } }.frame.height
 let previewArea = CGRect(x: frame.minX, y: frame.minY + toolbarHeight, width: frame.width - 300,
                          height: item("Color Space").frame.minY - 15 - frame.minY - toolbarHeight)
-/// Upper part of the photo, where the clipped pixels are.
-let summit = CGRect(x: previewArea.minX, y: previewArea.minY + 1, width: previewArea.width, height: previewArea.height * 0.5)
+/// Upper part of the photo, where the clipped pixels are, without the background at its sides.
+let summit: CGRect = {
+    guard let source = CGImageSourceCreateWithURL(photoFolder.appendingPathComponent(mainPhoto + ".png") as CFURL, nil),
+          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let w = properties[kCGImagePropertyPixelWidth] as? CGFloat, let h = properties[kCGImagePropertyPixelHeight] as? CGFloat
+    else { fail("cannot read \(mainPhoto).png") }
+    let width = min(previewArea.width, previewArea.height * w / h).rounded(.down) - 2
+    return CGRect(x: previewArea.midX - width / 2, y: previewArea.minY + 1, width: width, height: previewArea.height * 0.5)
+}()
 let infoRow = CGRect(x: frame.minX, y: previewArea.maxY, width: previewArea.width, height: 58)
 
 if wanted("histograms", "preview_modes", "clipping_mask", "auto_mode", "slider_peakmax") {
