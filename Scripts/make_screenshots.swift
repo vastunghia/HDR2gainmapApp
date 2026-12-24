@@ -330,10 +330,10 @@ do {
     let profile = try JSONSerialization.jsonObject(with: data) as? [String: Any]
     let needed = (profile?["images"] as? [[String: Any]] ?? []).compactMap { $0["fileName"] as? String } + [mainPhoto + ".png"]
     let missing = Set(needed).subtracting(photos).sorted()
-    if !missing.isEmpty { 
+    if !missing.isEmpty {
         fail("missing photos: " + missing.joined(separator: ", ")
             + "\nget them with: git lfs pull --include=\"TestAssets/for_screenshots\" --exclude=\"\"")
-     }
+    }
     // Made again each time: the photos may have changed.
     try? FileManager.default.removeItem(at: photoFolder)
     try FileManager.default.createDirectory(at: photoFolder, withIntermediateDirectories: true)

@@ -1,5 +1,5 @@
 Taken by Scripts/make_screenshots.swift
-Controluce 2.3.0 (v2.3.0-27-g5904f32)
+Controluce 2.3.0 (v2.3.0-29-ge410a44)
 macOS Version 15.7.9 (Build 24G830)
 Display: DELL S2722QC, scale 2, HDR headroom up to 1.0
 Appearance: dark
