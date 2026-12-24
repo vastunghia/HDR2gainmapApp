@@ -290,7 +290,15 @@ let screen: NSScreen = {
     else { fail("no display “\(name)”; there are: " + NSScreen.screens.map(\.localizedName).joined(separator: ", ")) }
     return found
 }()
-if screen.backingScaleFactor < 2 { print("note: \(screen.localizedName) is not a Retina display, images will have half the detail") }
+if screen.backingScaleFactor < 2 {
+    let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0
+    let modes = CGDisplayCopyAllDisplayModes(id, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] ?? []
+    let retina = modes.filter { $0.pixelWidth == 2 * $0.width && $0.isUsableForDesktopGUI() }.sorted { $0.width < $1.width }
+    var sharp: [String] = []
+    for mode in retina where !sharp.contains("\(mode.width) × \(mode.height)") { sharp.append("\(mode.width) × \(mode.height)") }
+    print("note: \(screen.localizedName) is at \(Int(screen.frame.width)) × \(Int(screen.frame.height)) without Retina scaling: images will "
+        + "have half the detail. Sizes with Retina scaling: " + (sharp.isEmpty ? "none" : sharp.joined(separator: ", ")))
+}
 guard screen.visibleFrame.width >= windowSize.width, screen.visibleFrame.height >= windowSize.height else {
     fail("the window (\(Int(windowSize.width)) × \(Int(windowSize.height))) does not fit on \(screen.localizedName): "
         + "use a larger one with --display, or choose “More Space” in System Settings > Displays")
@@ -374,7 +382,8 @@ func takeImages() {
     /// Top left corner of the window, centered on the display (in the coordinates of the interface, from the top).
     let origin = CGPoint(x: (screen.visibleFrame.midX - windowSize.width / 2).rounded(),
                          y: (NSScreen.screens[0].frame.maxY - screen.visibleFrame.maxY + 10).rounded())
-    /// Moves and resizes a window; while it is busy a request can get lost, so it is repeated.
+    /// Moves and resizes a window; while it is busy a request can get lost, so it is repeated. The position can end up
+    /// a little different: macOS keeps windows below the menu bar.
     func place(_ element: Element, at point: CGPoint, size: CGSize? = nil) {
         for _ in 0..<10 {
             var p = point
@@ -382,7 +391,7 @@ func takeImages() {
             if var s = size { AXUIElementSetAttributeValue(element.ref, "AXSize" as CFString, AXValueCreate(.cgSize, &s)!) }
             pause(0.5)
             let now = element.frame
-            if abs(now.minX - p.x) < 1, abs(now.minY - p.y) < 1,
+            if abs(now.minX - p.x) < 60, abs(now.minY - p.y) < 60,
                size == nil || (abs(now.width - size!.width) < 1 && abs(now.height - size!.height) < 1) { return }
         }
         let now = element.frame
