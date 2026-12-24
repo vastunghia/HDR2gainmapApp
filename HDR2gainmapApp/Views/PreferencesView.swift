@@ -234,8 +234,9 @@ private struct SettingsChoice<Value: Hashable>: View {
                 ForEach(options, id: \.value) { Text($0.name).tag($0.value) }
             }
             .pickerStyle(.segmented)
+            .segmentsFillWidth()
             .labelsHidden()
-            .frame(width: 200)
+            .frame(width: 200, alignment: .trailing)
         } label: {
             SettingLabel(title, caption: caption)
         }

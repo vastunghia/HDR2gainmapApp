@@ -1,15 +1,20 @@
 import SwiftUI
 
-/// Formats a percentage ensuring at least two non-zero significant digits (up to 6 decimals).
-/// Examples: 23      -> "23%"; 2.3 -> "2.3%"; 0.45 -> "0.45%"; 0.0042 -> "0.0042%".
+/// Formats a percentage with two significant digits (up to 6 decimals).
+/// Examples: 23 -> "23%"; 5 -> "5.0%"; 0.45 -> "0.45%"; 0.00104 -> "0.0010%".
 func formatPercentTwoSig(_ pct: Double) -> String {
     guard pct.isFinite, pct > 0 else { return "0%" }
-    for decimals in 0...6 {
-        let s = String(format: "%.\(decimals)f", pct)
-        let nonZero = s.filter { $0 >= "1" && $0 <= "9" }.count
-        if nonZero >= 2 { return s + "%" }
+    let decimals = min(max(1 - Int(log10(pct).rounded(.down)), 0), 6)
+    return String(format: "%.\(decimals)f%%", pct)
+}
+
+extension View {
+    /// From macOS 26 a segmented picker is only as wide as its labels: this makes it fill the space it is given,
+    /// as it does by itself before.
+    @ViewBuilder
+    func segmentsFillWidth() -> some View {
+        if #available(macOS 26.0, *) { buttonSizing(.flexible) } else { self }
     }
-    return String(format: "%.6f%%", pct)
 }
 
 /// The tone-mapping controls of the selected photo: Source Headroom, Target Headroom (closed until asked
@@ -99,6 +104,7 @@ private struct SourceHeadroomSection: View {
                 }
             }
             .pickerStyle(.segmented)
+            .segmentsFillWidth()
             .labelsHidden()
             .disabled(isDisabled)
 
