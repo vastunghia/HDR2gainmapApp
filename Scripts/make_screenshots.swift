@@ -277,6 +277,10 @@ guard AXIsProcessTrusted() else {
 if appearances.contains("dark"), UserDefaults.standard.string(forKey: "AppleInterfaceStyle") != "Dark" {
     fail("macOS is in light mode: switch to dark in System Settings > Appearance, or use --appearance light")
 }
+if appearances.contains("dark"), !UserDefaults.standard.bool(forKey: "AppleReduceDesktopTinting") {
+    print("note: dark windows take a slight tint from the wallpaper; to avoid it, turn off “Allow wallpaper tinting in windows” "
+        + "in System Settings > Appearance")
+}
 if NSWorkspace.shared.runningApplications.contains(where: { $0.localizedName == "Controluce" }) {
     fail("Controluce is already open: close it first")
 }
@@ -469,6 +473,7 @@ func takeImages() {
         menu("Controluce", "Settings")
         for (pane, name) in [("General", "screenshot_settings_general"), ("Export", "screenshot_settings")] {
             let settingsWindow = wait("Settings") { windows.first { $0.find("AXToolbar") { _ in true }?.find("AXButton", pane) != nil } }
+            place(settingsWindow, at: CGPoint(x: origin.x + 40, y: origin.y + 40))
             click(settingsWindow.find("AXButton", pane)!)
             write(settled(window(pane)), name)
         }
