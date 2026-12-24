@@ -21,8 +21,8 @@ import UniformTypeIdentifiers
 
 // MARK: - Fixed conditions
 
-/// The narrowest window, as the photos are mostly vertical; as tall as the clipping legend, shown next to it.
-let windowSize = CGSize(width: 960, height: 988)
+/// The narrowest window; the height is then adjusted to the main photo, which fills the preview without borders.
+var windowSize = CGSize(width: 960, height: 1240)
 let bundleID = "it.vastunghia.HDR2gainmapApp.screenshots"
 let accentColor = "4"        // blue
 /// Name the folder of the photos has in the images.
@@ -401,20 +401,30 @@ func save(_ name: String, _ image: CGImage, _ area: CGRect) {
 
 show(mainPhoto)
 menu("View", "Tonemapped SDR")
-let frame = mainWindow.frame
+var frame: CGRect { mainWindow.frame }
 /// Where the photo is shown, and the row under it.
 let toolbarHeight = wait("the toolbar") { mainWindow.find("AXToolbar") { _ in true } }.frame.height
-let previewArea = CGRect(x: frame.minX, y: frame.minY + toolbarHeight, width: frame.width - 300,
-                         height: item("Color Space").frame.minY - 15 - frame.minY - toolbarHeight)
-/// Upper part of the photo, where the clipped pixels are, without the background at its sides.
-let summit: CGRect = {
+func measuredPreview() -> CGRect {
+    CGRect(x: frame.minX, y: frame.minY + toolbarHeight, width: frame.width - 300,
+           height: item("Color Space").frame.minY - 15 - frame.minY - toolbarHeight)
+}
+let photoAspect: CGFloat = {
     guard let source = CGImageSourceCreateWithURL(photoFolder.appendingPathComponent(mainPhoto + ".png") as CFURL, nil),
           let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
           let w = properties[kCGImagePropertyPixelWidth] as? CGFloat, let h = properties[kCGImagePropertyPixelHeight] as? CGFloat
     else { fail("cannot read \(mainPhoto).png") }
-    let width = min(previewArea.width, previewArea.height * w / h).rounded(.down) - 2
-    return CGRect(x: previewArea.midX - width / 2, y: previewArea.minY + 1, width: width, height: previewArea.height * 0.5)
+    return w / h
 }()
+let current = measuredPreview()
+windowSize.height += (current.width / photoAspect - current.height).rounded()
+place(mainWindow, at: origin, size: windowSize)
+guard abs(frame.height - windowSize.height) < 1 else {
+    fail("the window needs a height of \(Int(windowSize.height)), it got \(Int(frame.height)): use a larger display")
+}
+let previewArea = measuredPreview()
+print("Window: \(Int(frame.width)) × \(Int(frame.height)), photo: \(previewArea.width) × \(previewArea.height)")
+/// Upper part of the photo, where the clipped pixels are.
+let summit = CGRect(x: previewArea.minX, y: previewArea.minY + 1, width: previewArea.width, height: previewArea.height * 0.5)
 let infoRow = CGRect(x: frame.minX, y: previewArea.maxY, width: previewArea.width, height: 58)
 
 if wanted("histograms", "preview_modes", "clipping_mask", "auto_mode", "slider_peakmax") {
