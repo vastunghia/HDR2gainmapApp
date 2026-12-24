@@ -82,7 +82,7 @@ struct SettingsProfileCommands: Commands {
 struct AppInfoCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
-            Button("About HDR2gainmapApp") {
+            Button("About Controluce") {
                 NSApplication.shared.orderFrontStandardAboutPanel(options: [
                     .credits: Self.creditsAttributedString
                 ])
@@ -98,7 +98,7 @@ struct AppInfoCommands: Commands {
     /// Credits shown in the standard About panel, carrying a tappable link to the repo.
     private static var creditsAttributedString: NSAttributedString {
         let result = NSMutableAttributedString(
-            string: "Native macOS HDR → gain-map HEIC converter.\n\n",
+            string: "HDR Gain Mapper\nTurns HDR photos into gain-map HEICs.\n\n",
             attributes: [
                 .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
                 .foregroundColor: NSColor.secondaryLabelColor
@@ -117,11 +117,11 @@ struct AppInfoCommands: Commands {
 }
 
 /// Help menu ▸ links to the online README and the GitHub repository (replaces the
-/// default, empty "HDR2gainmapApp Help" item that shows "Help isn't available").
+/// default, empty "Controluce Help" item that shows "Help isn't available").
 struct HelpMenuCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .help) {
-            Button("HDR2gainmapApp Help") {
+            Button("Controluce Help") {
                 HelpWindowController.present()
             }
             Button("GitHub Repository") {

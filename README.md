@@ -2,7 +2,9 @@
   <img width="160" height="160" src="HDR2gainmapApp/Assets.xcassets/AppIcon.appiconset/AppIcon_512.png">
 </p>
 
-<h1 align="center">HDR2gainmap App</h1>
+<h1 align="center">Controluce</h1>
+
+<p align="center"><b>HDR Gain Mapper</b></p>
 
 <p align="center">
   <b>Take full creative control of your HDR photos and export them as gain-map HEICs that look right across your Apple devices — iPhone, iPad, Mac, iCloud and Safari.</b>
@@ -23,7 +25,7 @@
   <a href="https://github.com/vastunghia/HDR2gainmapApp/releases/latest"><b>⬇️ Download the latest release</b></a>
 </p>
 
-![HDR2gainmap App Screenshot](screenshots/screenshot.png)
+![Controluce Screenshot](screenshots/screenshot.png)
 
 ## The problem
 
@@ -33,14 +35,15 @@ there. Export HDR from your editor and you typically end up with one of two bad 
 file that throws away your highlights, or an HDR file whose gain map gets **stripped the moment it
 syncs through iCloud** or opened by non-Apple software.
 
-**HDR2gainmap App** closes that gap. It takes a pure HDR file — a 16-bit PNG or TIFF with a PQ/HLG transfer — and writes a
+**Controluce** (formerly *HDR2gainmap App*) closes that gap. It takes a pure HDR file — a 16-bit PNG
+or TIFF with a PQ/HLG transfer — and writes a
 **HEIC with an embedded, standards-based gain map** — the same ISO 21496-1 format Apple itself writes
 for native HDR captures. Crucially, it gives you **full creative control over how the HDR is
 tone-mapped to the SDR base**, so the photo looks exactly how you want it on *both* HDR and SDR
 displays — and survives iCloud sync intact.
 
 This is the tail end of a real photographer's workflow: **shoot RAW → edit in HDR (e.g. Lightroom) →
-export an HDR PNG/TIFF → HDR2gainmap App → a gain-map HEIC you can drop straight into your iCloud library.**
+export an HDR PNG/TIFF → Controluce → a gain-map HEIC you can drop straight into your iCloud library.**
 
 ## Who is it for
 
@@ -73,7 +76,7 @@ export an HDR PNG/TIFF → HDR2gainmap App → a gain-map HEIC you can drop stra
   statistics and an interactive clipping legend.
 - **🗂️ Batch-friendly** — batch export with progress tracking; every image's tone-mapping parameters
   are saved automatically, and can also be saved to a profile to share a look or move to another Mac.
-- **⌨️ Command-line tool included** — a companion CLI (`HDR2gainmapCLI`) runs the same conversion
+- **⌨️ Command-line tool included** — a companion CLI (`controluce`) runs the same conversion
   engine headlessly, for scripting and batch automation.
 
 ## Full feature list
@@ -228,7 +231,7 @@ The three methods below are simply three ways to arrive at a Source Headroom val
 
 **Peak Max**
 
-![HDR2gainmap App Screenshot - Peak Max Slider](screenshots/screenshot_slider_peakmax.png)
+![Controluce Screenshot - Peak Max Slider](screenshots/screenshot_slider_peakmax.png)
 
 - Derives source headroom from the measured headroom `H` and the slider value `r`:
   `sourceHeadroom = 1 + H − H^(1 − r)`
@@ -240,7 +243,7 @@ The three methods below are simply three ways to arrive at a Source Headroom val
 
 **Percentile**
 
-![HDR2gainmap App Screenshot - Percentile Slider](screenshots/screenshot_slider_percentile.png)
+![Controluce Screenshot - Percentile Slider](screenshots/screenshot_slider_percentile.png)
 
 - Builds a cumulative distribution function (CDF) from the image's luminance histogram
 - Sets source headroom to the luminance at a user-selected percentile (e.g. at 99.9%, the default,
@@ -257,7 +260,7 @@ The three methods below are simply three ways to arrive at a Source Headroom val
 
 **Direct**
 
-![HDR2gainmap App Screenshot - Direct Slider](screenshots/screenshot_slider_direct.png)
+![Controluce Screenshot - Direct Slider](screenshots/screenshot_slider_direct.png)
 
 - Exposes the raw `CIToneMapHeadroom` source-headroom parameter directly
 - Defaults to the measured peak luminance
@@ -271,7 +274,7 @@ Everything above sets the **Source Headroom**. The **Target Headroom** is a *dif
 is *not* one of the Source Headroom methods. It lives in its own *Advanced* section (a checkbox, off by
 default), so it stays out of the way until you deliberately reach for it.
 
-![HDR2gainmap App Screenshot - Target Headroom Slider](screenshots/screenshot_slider_target.png)
+![Controluce Screenshot - Target Headroom Slider](screenshots/screenshot_slider_target.png)
 
 In normal use, **leave Target Headroom at 1.0** (standard SDR) — it is not the creative control. Its
 slider works exactly like the **Direct** method does for Source Headroom: it sets the
@@ -282,7 +285,7 @@ deliberately extreme/creative territory.
 
 The **Auto** button picks the Source Headroom for you. It searches for the **lowest** Source Headroom that still keeps clipping within a small tolerance — specifically the fraction of pixels clipped in **any single R/G/B channel**, capped at the *per-channel clip tolerance* set in Settings (default 1%).
 
-![HDR2gainmap App Screenshot - Automatic Source Headroom (Auto / Auto all)](screenshots/screenshot_auto_mode.png)
+![Controluce Screenshot - Automatic Source Headroom (Auto / Auto all)](screenshots/screenshot_auto_mode.png)
 
 Working per channel (rather than on overall clipping) curbs single-channel clipping — for example a clipped red channel that would otherwise tint the highlights. As with setting it by hand, a **lower** tolerance yields a more faithful but darker SDR base, while a **higher** tolerance yields a brighter base with more clipping.
 
@@ -321,7 +324,7 @@ the conversion in real time — not just the SDR base.
 A row of view buttons at the top of the preview column switches the main preview between five views,
 all of which update live (debounced) as you move the tone-mapping sliders:
 
-![HDR2gainmap App Screenshot - Preview mode switch and the available previews](screenshots/screenshot_preview_modes.png)
+![Controluce Screenshot - Preview mode switch and the available previews](screenshots/screenshot_preview_modes.png)
 
 - **HDR Input** — the original HDR source, rendered in true HDR on capable displays (see EDR below).
 - **Tonemapped SDR** — the SDR base image, with the multi-color clipped-pixel overlay (opacity
@@ -352,7 +355,7 @@ On HDR-capable displays, the HDR views are rendered through a dedicated Metal su
 tone-mapped down. A live **Display Headroom (current / potential)** readout (in stops) sits under the
 view selector, so you can tell at a glance how much HDR range your display is currently providing.
 
-![HDR2gainmap App Screenshot - Display Headroom (current / potential) readout](screenshots/screenshot_EDR_readout.png)
+![Controluce Screenshot - Display Headroom (current / potential) readout](screenshots/screenshot_EDR_readout.png)
 
 ### Comparison slider
 
@@ -411,10 +414,10 @@ opening — directly from the **start screen**, so you can reopen a folder strai
 
 ## The Settings window
 
-Open **HDR2gainmapApp ▸ Settings…** (⌘,) to configure how files are exported and previewed. The
+Open **Controluce ▸ Settings…** (⌘,) to configure how files are exported and previewed. The
 options are grouped into **Export**, **General Settings**, and **Updates**.
 
-![HDR2gainmap App Screenshot - Settings window](screenshots/screenshot_settings.png)
+![Controluce Screenshot - Settings window](screenshots/screenshot_settings.png)
 
 **Export**
 
@@ -482,12 +485,12 @@ will block it with a *"cannot be opened because the developer cannot be verified
 
 - **System Settings → Privacy & Security**: double-click the app once (it gets blocked), then
   open **System Settings → Privacy & Security**, scroll to the *Security* section, and click
-  **Open Anyway** next to the message about `HDR2gainmapApp`. Confirm and authenticate.
+  **Open Anyway** next to the message about `Controluce`. Confirm and authenticate.
   *(On macOS 15 Sequoia and later this is the required route — Apple removed the old
   Control-click → Open shortcut for non-notarized apps.)*
 - **Or remove the quarantine flag** from Terminal (works on every macOS version):
   ```bash
-  xattr -dr com.apple.quarantine /path/to/HDR2gainmapApp.app
+  xattr -dr com.apple.quarantine /path/to/Controluce.app
   ```
 
 If you'd rather avoid this entirely, [build from source](#clone-and-build) and run from Xcode.
@@ -510,13 +513,13 @@ Build and run using Xcode (⌘R).
 
 ### Command-line tool
 
-The same Xcode project also builds **`HDR2gainmapCLI`**, a command-line version that drives the same
+The same Xcode project also builds **`controluce`**, a command-line version that drives the same
 conversion engine headlessly — useful for scripting and batch jobs. Build the `HDR2gainmapCLI` scheme
 (Release), then run it with an input and output path; run it with no arguments to print the full
 option list:
 
 ```bash
-HDR2gainmapCLI [OPTIONS] <input.png|tif> <output.heic>
+controluce [OPTIONS] <input.png|tif> <output.heic>
 ```
 
 Options include `--auto` (auto-pick the source headroom), `--source-headroom=N` (set it yourself),
@@ -529,7 +532,7 @@ Options include `--auto` (auto-pick the source headroom), `--source-headroom=N` 
 
 The application uses a **split-axis histogram** approach:
 
-![HDR2gainmap App Screenshot - Split-axis HDR/SDR histograms](screenshots/screenshot_histograms.png)
+![Controluce Screenshot - Split-axis HDR/SDR histograms](screenshots/screenshot_histograms.png)
 
 - **SDR region** (0 to reference white ≈ 203 nits): Maps luminance values using an sRGB-shaped curve
 - **HDR region** (reference white to maximum headroom): Maps luminance values logarithmically in stops
@@ -544,7 +547,7 @@ The histograms use a Lightroom-style presentation: an opaque measured-color pale
 
 The overlay uses a **multi-color scheme** to identify which channels are clipped:
 
-![HDR2gainmap App Screenshot - Multi-color clipped-pixel overlay](screenshots/screenshot_clipping_mask.png)
+![Controluce Screenshot - Multi-color clipped-pixel overlay](screenshots/screenshot_clipping_mask.png)
 
 - **Primary colors** (Red, Green, Blue): Single channel clipping
 - **Secondary colors** (Yellow, Magenta, Cyan): Two-channel clipping
@@ -562,7 +565,7 @@ Next to the histograms, a **"Show legend & stats"** button opens the always-on-t
 Statistics** window — a reference for the overlay colors paired with a precise breakdown of the
 clipping in the current image.
 
-![HDR2gainmap App Screenshot - Clipping Legend & Statistics window](screenshots/screenshots_stats_panel.png)
+![Controluce Screenshot - Clipping Legend & Statistics window](screenshots/screenshots_stats_panel.png)
 
 - **Legend** — a color key (an RGB diagram) showing which overlay color corresponds to which clipped
   channel(s), matching the scheme above.

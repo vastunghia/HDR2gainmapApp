@@ -108,7 +108,7 @@ struct CLIArguments {
     
     static func printUsage() {
         print("""
-        Usage: HDR2gainmapCLI [OPTIONS] <input.png|tif> <output.heic>
+        Usage: controluce [OPTIONS] <input.png|tif> <output.heic>
 
         Arguments:
           <input>          Path to input HDR PNG or TIFF (PQ/HLG, 16-bit)
@@ -128,7 +128,7 @@ struct CLIArguments {
                            luma gain map in both ISO and Apple formats, Apple headroom tags
 
         Example:
-          HDR2gainmapCLI input.png output.heic --verify
+          controluce input.png output.heic --verify
         """)
     }
 }
@@ -211,7 +211,7 @@ func main() async {
     }
     
     if args.verbose {
-        print("🚀 HDR2gainmap CLI")
+        print("🚀 Controluce CLI")
         print("   Input:  \(inputURL.path)")
         print("   Output: \(outputURL.path)")
         print()
@@ -363,7 +363,7 @@ func main() async {
 /// Headless harness to measure the auto-tune throughput of a folder of inputs at a chosen
 /// concurrency. Runs only the auto-tune work (`findAutoSourceHeadroom`) — no export — which is
 /// exactly the per-image cost of the GUI "Auto all" batch. Usage:
-///   HDR2gainmapCLI --bench --bench-dir=<folder> [--concurrency=N] [--auto-tolerance=PCT]
+///   controluce --bench --bench-dir=<folder> [--concurrency=N] [--auto-tolerance=PCT]
 @MainActor
 func runBenchmark() async {
     let argv = CommandLine.arguments

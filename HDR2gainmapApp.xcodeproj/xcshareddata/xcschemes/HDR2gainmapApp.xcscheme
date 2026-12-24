@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "49A019CE2EA821E700A03362"
-               BuildableName = "HDR2gainmapApp.app"
+               BuildableName = "Controluce.app"
                BlueprintName = "HDR2gainmapApp"
                ReferencedContainer = "container:HDR2gainmapApp.xcodeproj">
             </BuildableReference>
@@ -69,7 +69,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "49A019CE2EA821E700A03362"
-            BuildableName = "HDR2gainmapApp.app"
+            BuildableName = "Controluce.app"
             BlueprintName = "HDR2gainmapApp"
             ReferencedContainer = "container:HDR2gainmapApp.xcodeproj">
          </BuildableReference>
@@ -86,7 +86,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "49A019CE2EA821E700A03362"
-            BuildableName = "HDR2gainmapApp.app"
+            BuildableName = "Controluce.app"
             BlueprintName = "HDR2gainmapApp"
             ReferencedContainer = "container:HDR2gainmapApp.xcodeproj">
          </BuildableReference>

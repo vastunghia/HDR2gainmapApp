@@ -79,7 +79,7 @@ jobs:
 
     - name: Build CLI tool
       run: |
-        echo "🔨 Building HDR2gainmapCLI..."
+        echo "🔨 Building the CLI (controluce)..."
         xcodebuild \
           -project HDR2gainmapApp.xcodeproj \
           -scheme HDR2gainmapCLI \
@@ -105,7 +105,7 @@ jobs:
     - name: Locate CLI binary
       id: cli_path
       run: |
-        CLI_PATH=$(find ./build/Build/Products/Release -name "HDR2gainmapCLI" -type f | head -n 1)
+        CLI_PATH=$(find ./build/Build/Products/Release -maxdepth 1 -name controluce -type f | head -n 1)
         echo "cli_path=$CLI_PATH" >> $GITHUB_OUTPUT
         echo "✅ Found CLI at: $CLI_PATH"
         chmod +x "$CLI_PATH"

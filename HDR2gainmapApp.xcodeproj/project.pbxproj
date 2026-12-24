@@ -43,11 +43,11 @@
 
 /* Begin PBXFileReference section */
 		4931E2012EBB3C8B00A525D8 /* QuickLookThumbnailing.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuickLookThumbnailing.framework; path = System/Library/PrivateFrameworks/QuickLookThumbnailing.framework; sourceTree = SDKROOT; };
-		49A019CF2EA821E700A03362 /* HDR2gainmapApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HDR2gainmapApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		49A019CF2EA821E700A03362 /* Controluce.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Controluce.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		49A019DC2EA821E900A03362 /* HDR2gainmapAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HDR2gainmapAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		49A019E62EA821E900A03362 /* HDR2gainmapAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HDR2gainmapAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		49CA990B2EEA2A2300296138 /* HistogramShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; name = HistogramShaders.metal; path = HDR2gainmapApp/Utilities/HistogramShaders.metal; sourceTree = "<group>"; };
-		49EE586E2F2365F6009E65E0 /* HDR2gainmapCLI */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = HDR2gainmapCLI; sourceTree = BUILT_PRODUCTS_DIR; };
+		49EE586E2F2365F6009E65E0 /* controluce */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = controluce; sourceTree = BUILT_PRODUCTS_DIR; };
 		49FACADE0000000000000001 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = SOURCE_ROOT; };
 		49FACADE0000000000000002 /* screenshots */ = {isa = PBXFileReference; lastKnownFileType = folder; path = screenshots; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -187,10 +187,10 @@
 		49A019D02EA821E700A03362 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				49A019CF2EA821E700A03362 /* HDR2gainmapApp.app */,
+				49A019CF2EA821E700A03362 /* Controluce.app */,
 				49A019DC2EA821E900A03362 /* HDR2gainmapAppTests.xctest */,
 				49A019E62EA821E900A03362 /* HDR2gainmapAppUITests.xctest */,
-				49EE586E2F2365F6009E65E0 /* HDR2gainmapCLI */,
+				49EE586E2F2365F6009E65E0 /* controluce */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -218,7 +218,7 @@
 			packageProductDependencies = (
 			);
 			productName = HDR2gainmapApp;
-			productReference = 49A019CF2EA821E700A03362 /* HDR2gainmapApp.app */;
+			productReference = 49A019CF2EA821E700A03362 /* Controluce.app */;
 			productType = "com.apple.product-type.application";
 		};
 		49A019DB2EA821E900A03362 /* HDR2gainmapAppTests */ = {
@@ -286,7 +286,7 @@
 			packageProductDependencies = (
 			);
 			productName = HDR2gainmapCLI;
-			productReference = 49EE586E2F2365F6009E65E0 /* HDR2gainmapCLI */;
+			productReference = 49EE586E2F2365F6009E65E0 /* controluce */;
 			productType = "com.apple.product-type.tool";
 		};
 /* End PBXNativeTarget section */
@@ -565,7 +565,8 @@
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = it.vastunghia.HDR2gainmapApp;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = HDR2gainmapApp;
+				PRODUCT_NAME = Controluce;
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -614,7 +615,8 @@
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 2.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = it.vastunghia.HDR2gainmapApp;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = HDR2gainmapApp;
+				PRODUCT_NAME = Controluce;
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -649,7 +651,7 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HDR2gainmapApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HDR2gainmapApp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Controluce.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Controluce";
 			};
 			name = Debug;
 		};
@@ -672,7 +674,7 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/HDR2gainmapApp.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/HDR2gainmapApp";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Controluce.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Controluce";
 			};
 			name = Release;
 		};
@@ -724,7 +726,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 7PW62W8KVP;
 				ENABLE_HARDENED_RUNTIME = YES;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = HDR2gainmapCLI;
+				PRODUCT_NAME = controluce;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_STRICT_CONCURRENCY = complete;
@@ -739,7 +742,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 7PW62W8KVP;
 				ENABLE_HARDENED_RUNTIME = YES;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = HDR2gainmapCLI;
+				PRODUCT_NAME = controluce;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_STRICT_CONCURRENCY = complete;

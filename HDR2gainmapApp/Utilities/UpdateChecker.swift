@@ -136,7 +136,7 @@ enum UpdateChecker {
     private static func presentNewVersion(_ version: String, releaseURL: URL) {
         let alert = NSAlert()
         alert.messageText = "A new version is available"
-        alert.informativeText = "HDR2gainmapApp \(version) is available. You have \(currentVersion)."
+        alert.informativeText = "Controluce \(version) is available. You have \(currentVersion)."
         alert.addButton(withTitle: "Download")
         alert.addButton(withTitle: "Later")
         if alert.runModal() == .alertFirstButtonReturn {
@@ -147,7 +147,7 @@ enum UpdateChecker {
     private static func presentUpToDate() {
         let alert = NSAlert()
         alert.messageText = "You're up to date"
-        alert.informativeText = "HDR2gainmapApp \(currentVersion) is the latest version."
+        alert.informativeText = "Controluce \(currentVersion) is the latest version."
         alert.addButton(withTitle: "OK")
         alert.runModal()
     }

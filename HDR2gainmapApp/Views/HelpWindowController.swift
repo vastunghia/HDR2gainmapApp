@@ -29,7 +29,7 @@ final class HelpWindowController: NSWindowController {
             defer: false
         )
 
-        window.title = "HDR2gainmapApp Help"
+        window.title = "Controluce Help"
         window.isReleasedWhenClosed = false
         window.hidesOnDeactivate = false
         window.minSize = NSSize(width: 520, height: 480)

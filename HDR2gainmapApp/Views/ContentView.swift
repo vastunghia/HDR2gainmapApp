@@ -62,9 +62,14 @@ struct FolderSelectionView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Text("HDR to Gain Map Converter")
-                .font(.largeTitle)
-                .fontWeight(.bold)
+            VStack(spacing: 4) {
+                Text("Controluce")
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                Text("HDR Gain Mapper")
+                    .font(.title3)
+                    .foregroundStyle(.secondary)
+            }
 
             VStack(spacing: 12) {
                 Text("Select a folder containing HDR PNG/TIFF images to get started")

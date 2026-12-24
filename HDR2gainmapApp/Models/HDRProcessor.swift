@@ -698,9 +698,9 @@ class HDRProcessor {
         var tiff = props[kCGImagePropertyTIFFDictionary as String] as? [String: Any] ?? [:]
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "<undetermined>"
         if let originalSoftware = tiff["Software"] as? String, !originalSoftware.isEmpty {
-            tiff["Software"] = "\(originalSoftware) + HDR2gainmap App v\(appVersion)"
+            tiff["Software"] = "\(originalSoftware) + Controluce v\(appVersion)"
         } else {
-            tiff["Software"] = "HDR2gainmapApp v\(appVersion)"
+            tiff["Software"] = "Controluce v\(appVersion)"
         }
         props[kCGImagePropertyTIFFDictionary as String] = tiff
 
