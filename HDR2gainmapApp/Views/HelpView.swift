@@ -33,6 +33,7 @@ struct HelpView: View {
 
 /// Renders a single ``HelpBlock``. Recursive (a `<details>` disclosure contains nested blocks).
 struct HelpBlockView: View {
+    @Environment(\.colorScheme) private var colorScheme
     let block: HelpBlock
 
     var body: some View {
@@ -92,7 +93,7 @@ struct HelpBlockView: View {
             }
 
         case let .image(file, alt):
-            if let image = Self.bundledImage(file) {
+            if let image = Self.bundledImage(file, dark: colorScheme == .dark) {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
@@ -130,11 +131,11 @@ struct HelpBlockView: View {
         }
     }
 
-    private static func bundledImage(_ file: String) -> NSImage? {
+    private static func bundledImage(_ file: String, dark: Bool) -> NSImage? {
         let name = (file as NSString).deletingPathExtension
         let ext = (file as NSString).pathExtension
         guard let url = Bundle.main.url(
-            forResource: name, withExtension: ext, subdirectory: "screenshots"
+            forResource: name, withExtension: ext, subdirectory: dark ? "screenshots/dark" : "screenshots/light"
         ) else { return nil }
         return NSImage(contentsOf: url)
     }

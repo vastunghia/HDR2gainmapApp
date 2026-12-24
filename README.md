@@ -25,7 +25,7 @@
   <a href="https://github.com/vastunghia/HDR2gainmapApp/releases/latest"><b>⬇️ Download the latest release</b></a>
 </p>
 
-![Controluce Screenshot](screenshots/screenshot.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot.png"><img alt="Controluce Screenshot" src="screenshots/light/screenshot.png"></picture>
 
 ## The problem
 
@@ -241,7 +241,7 @@ the field above the slider. **Reset to Defaults** goes back to Peak Max at 0.80.
 
 **Peak Max**
 
-![Controluce Screenshot - Peak Max Slider](screenshots/screenshot_slider_peakmax.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_slider_peakmax.png"><img alt="Controluce Screenshot - Peak Max Slider" src="screenshots/light/screenshot_slider_peakmax.png"></picture>
 
 - Derives source headroom from the measured headroom `H` and the slider value `r`:
   `sourceHeadroom = 1 + H − H^(1 − r)`
@@ -253,7 +253,7 @@ the field above the slider. **Reset to Defaults** goes back to Peak Max at 0.80.
 
 **Percentile**
 
-![Controluce Screenshot - Percentile Slider](screenshots/screenshot_slider_percentile.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_slider_percentile.png"><img alt="Controluce Screenshot - Percentile Slider" src="screenshots/light/screenshot_slider_percentile.png"></picture>
 
 - Builds a cumulative distribution function (CDF) from the image's luminance histogram
 - Sets source headroom to the luminance at a user-selected percentile (e.g. at 99.9%, the default,
@@ -270,7 +270,7 @@ the field above the slider. **Reset to Defaults** goes back to Peak Max at 0.80.
 
 **Direct**
 
-![Controluce Screenshot - Direct Slider](screenshots/screenshot_slider_direct.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_slider_direct.png"><img alt="Controluce Screenshot - Direct Slider" src="screenshots/light/screenshot_slider_direct.png"></picture>
 
 - Exposes the raw `CIToneMapHeadroom` source-headroom parameter directly
 - Defaults to the measured peak luminance
@@ -284,7 +284,7 @@ Everything above sets the **Source Headroom**. The **Target Headroom** is a *dif
 is *not* one of the Source Headroom methods. It lives in its own section, closed by default, so it stays
 out of the way until you deliberately reach for it.
 
-![Controluce Screenshot - Target Headroom Slider](screenshots/screenshot_slider_target.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_slider_target.png"><img alt="Controluce Screenshot - Target Headroom Slider" src="screenshots/light/screenshot_slider_target.png"></picture>
 
 In normal use, **leave Target Headroom at 1.0** (standard SDR) — it is not the creative control. Its
 slider works exactly like the **Direct** method does for Source Headroom: it sets the
@@ -295,7 +295,7 @@ deliberately extreme/creative territory.
 
 The **Auto** button picks the Source Headroom for you. It searches for the **lowest** Source Headroom that still keeps clipping within a small tolerance — specifically the fraction of pixels clipped in **any single R/G/B channel**, capped at the *Auto clipping limit* set in Settings (default 1%).
 
-![Controluce Screenshot - Automatic Source Headroom (Auto)](screenshots/screenshot_auto_mode.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_auto_mode.png"><img alt="Controluce Screenshot - Automatic Source Headroom (Auto)" src="screenshots/light/screenshot_auto_mode.png"></picture>
 
 Working per channel (rather than on overall clipping) curbs single-channel clipping — for example a clipped red channel that would otherwise tint the highlights. As with setting it by hand, a **lower** limit yields a more faithful but darker SDR base, while a **higher** limit yields a brighter base with more clipping.
 
@@ -334,7 +334,7 @@ the conversion in real time — not just the SDR base.
 The view buttons in the toolbar (or **View** menu, ⌘1–5) switch the main preview between five views,
 all of which update live (debounced) as you move the tone-mapping sliders:
 
-![Controluce Screenshot - The toolbar with the five views, Compare and Export](screenshots/screenshot_preview_modes.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_preview_modes.png"><img alt="Controluce Screenshot - The toolbar with the five views, Compare and Export" src="screenshots/light/screenshot_preview_modes.png"></picture>
 
 - **HDR Input** — the original HDR source, rendered in true HDR on capable displays (see EDR below).
 - **SDR** (Tonemapped SDR) — the SDR base image, with the multi-color clipped-pixel overlay (opacity
@@ -367,7 +367,7 @@ Headroom** readout (in stops), so you can tell at a glance how much HDR range yo
 providing; a warning icon means it is providing none. Hold the pointer on it to see the most the display
 can give.
 
-![Controluce Screenshot - Display Headroom readout](screenshots/screenshot_EDR_readout.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_EDR_readout.png"><img alt="Controluce Screenshot - Display Headroom readout" src="screenshots/light/screenshot_EDR_readout.png"></picture>
 
 ### Comparison slider
 
@@ -443,7 +443,7 @@ Open **Controluce ▸ Settings…** (⌘,). The options are in two panes, each w
 
 **General**
 
-![Controluce Screenshot - Settings, General](screenshots/screenshot_settings_general.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_settings_general.png"><img alt="Controluce Screenshot - Settings, General" src="screenshots/light/screenshot_settings_general.png"></picture>
 
 - **Auto clipping limit** — how much the **Auto** button may clip (default 1%): the largest share of pixels
   clipped in any single color channel. Lower → a more faithful but darker SDR base; higher → brighter, with
@@ -455,7 +455,7 @@ Open **Controluce ▸ Settings…** (⌘,). The options are in two panes, each w
 
 **Export**
 
-![Controluce Screenshot - Settings, Export](screenshots/screenshot_settings.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_settings.png"><img alt="Controluce Screenshot - Settings, Export" src="screenshots/light/screenshot_settings.png"></picture>
 
 - **Quality** — the HEIF compression quality (default: 0.95); higher quality produces larger files with better
   fidelity.
@@ -550,7 +550,7 @@ Options include `--auto` (auto-pick the source headroom), `--source-headroom=N` 
 
 The application uses a **split-axis histogram** approach:
 
-![Controluce Screenshot - Split-axis HDR/SDR histograms](screenshots/screenshot_histograms.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_histograms.png"><img alt="Controluce Screenshot - Split-axis HDR/SDR histograms" src="screenshots/light/screenshot_histograms.png"></picture>
 
 - **SDR region** (0 to reference white ≈ 203 nits): Maps luminance values using an sRGB-shaped curve
 - **HDR region** (reference white to maximum headroom): Maps luminance values logarithmically in stops
@@ -565,7 +565,7 @@ The histograms use a Lightroom-style presentation: an opaque measured-color pale
 
 The overlay uses a **multi-color scheme** to identify which channels are clipped:
 
-![Controluce Screenshot - Multi-color clipped-pixel overlay](screenshots/screenshot_clipping_mask.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot_clipping_mask.png"><img alt="Controluce Screenshot - Multi-color clipped-pixel overlay" src="screenshots/light/screenshot_clipping_mask.png"></picture>
 
 - **Primary colors** (Red, Green, Blue): Single channel clipping
 - **Secondary colors** (Yellow, Magenta, Cyan): Two-channel clipping
@@ -583,7 +583,7 @@ Below the histograms, the **ⓘ** button (⌘L) opens the always-on-top **Clippi
 Statistics** window — a reference for the overlay colors paired with a precise breakdown of the
 clipping in the current image.
 
-![Controluce Screenshot - Clipping Legend & Statistics window](screenshots/screenshots_stats_panel.png)
+<picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshots_stats_panel.png"><img alt="Controluce Screenshot - Clipping Legend & Statistics window" src="screenshots/light/screenshots_stats_panel.png"></picture>
 
 - **Legend** — a color key (an RGB diagram) showing which overlay color corresponds to which clipped
   channel(s), matching the scheme above.

@@ -60,6 +60,13 @@ enum HelpMarkdownParser {
                 continue
             }
 
+            // Screenshot in its light and dark versions, on one line.
+            if let image = parsePicture(line) {
+                blocks.append(image)
+                index += 1
+                continue
+            }
+
             // Decorative / structural HTML lines we don't render.
             if isStrippableHTML(line) {
                 index += 1
@@ -190,6 +197,14 @@ enum HelpMarkdownParser {
         return (level, decodeEntities(text))
     }
 
+    /// `<picture><source … srcset="screenshots/dark/x.png"><img alt="…" src="screenshots/light/x.png"></picture>`:
+    /// the two files have the same name.
+    private static func parsePicture(_ line: String) -> HelpBlock? {
+        guard line.hasPrefix("<picture>"),
+              let match = line.firstMatch(of: /<img alt="([^"]*)" src="([^"]*)">/) else { return nil }
+        return .image(file: (String(match.2) as NSString).lastPathComponent, alt: decodeEntities(String(match.1)))
+    }
+
     private static func parseImage(_ line: String) -> HelpBlock? {
         // ![alt](path)  — only treat a line that is *only* an image.
         guard line.hasPrefix("!["), let bang = line.range(of: "]("), line.hasSuffix(")") else {
@@ -247,7 +262,7 @@ enum HelpMarkdownParser {
             if l.hasPrefix(tag) { return true }
         }
         // An HTML <img> anywhere on the line is decoration (the "Now with…" banner wraps one in
-        // emoji); real screenshots use Markdown `![alt](path)` and are handled separately.
+        // emoji); real screenshots are handled separately (`parsePicture`).
         return l.contains("<img ")
     }
 

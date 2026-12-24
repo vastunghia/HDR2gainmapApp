@@ -3,14 +3,15 @@
 //
 //   swift Scripts/make_screenshots.swift [options]
 //     --app PATH       use this build of the app (default: build it, ad-hoc signed, with its own preferences)
-//     --out FOLDER     where the images go (default: screenshots/)
+//     --out FOLDER     where the folders "light" and "dark" go (default: screenshots/)
 //     --only A,B       only these images, by file name without "screenshot_" (e.g. settings,histograms;
 //                      "main" is the first one of the README)
 //     --display NAME   take them on this display (default: the main one)
-//     --light          light appearance (default: dark; macOS must be in dark mode)
+//     --appearance X   only "light" or only "dark" (default: both, each in its folder; the README shows the one that
+//                      matches the reader's; dark needs macOS in dark mode, light does not depend on it)
 //
 // Needs, for the app it is run from (Terminal): System Settings > Privacy & Security > Accessibility and
-// Screen Recording. Hands off mouse and keyboard while it runs, about two minutes.
+// Screen Recording. Hands off mouse and keyboard while it runs, about three minutes.
 // Photos and their parameters: TestAssets/for_screenshots/. A normal clone leaves out the photos (600 MB); get them with
 //   git lfs pull --include="TestAssets/for_screenshots" --exclude=""
 
@@ -22,7 +23,7 @@ import UniformTypeIdentifiers
 // MARK: - Fixed conditions
 
 /// The narrowest window; the height is then adjusted to the main photo, which fills the preview without borders.
-var windowSize = CGSize(width: 960, height: 1240)
+let windowSize = CGSize(width: 960, height: 1240)
 let bundleID = "it.vastunghia.HDR2gainmapApp.screenshots"
 let accentColor = "4"        // blue
 /// Name the folder of the photos has in the images.
@@ -230,7 +231,7 @@ func sideBySide(_ left: CGImage, _ right: CGImage) -> CGImage {
 }
 
 func write(_ image: CGImage, _ name: String) {
-    let url = output.appendingPathComponent(name + ".png")
+    let url = output.appendingPathComponent(appearance).appendingPathComponent(name + ".png")
     guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
     else { fail("cannot write \(url.path)") }
     CGImageDestinationAddImage(destination, image, nil)
@@ -255,8 +256,7 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 while let option = arguments.first {
     arguments.removeFirst()
     switch option {
-    case "--light": options[option] = ""
-    case "--app", "--out", "--only", "--display":
+    case "--app", "--out", "--only", "--display", "--appearance":
         guard let value = arguments.first else { fail("\(option) needs a value") }
         options[option] = value
         arguments.removeFirst()
@@ -267,14 +267,15 @@ setvbuf(stdout, nil, _IOLBF, 0)   // progress shows line by line, piped too
 let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 let output = options["--out"].map { URL(fileURLWithPath: $0) } ?? repo.appendingPathComponent("screenshots")
 let only = options["--only"].map { Set($0.split(separator: ",").map(String.init)) }
-let light = options["--light"] != nil
+let appearances = options["--appearance"].map { [$0] } ?? ["light", "dark"]
+guard Set(appearances).isSubset(of: ["light", "dark"]) else { fail("--appearance is light or dark") }
 func wanted(_ names: String...) -> Bool { only == nil || !only!.isDisjoint(with: names) }
 
 guard AXIsProcessTrusted() else {
     fail("allow Accessibility for this terminal in System Settings > Privacy & Security, then reopen it")
 }
-if !light, UserDefaults.standard.string(forKey: "AppleInterfaceStyle") != "Dark" {
-    fail("macOS is in light mode: switch to dark in System Settings > Appearance, or use --light")
+if appearances.contains("dark"), UserDefaults.standard.string(forKey: "AppleInterfaceStyle") != "Dark" {
+    fail("macOS is in light mode: switch to dark in System Settings > Appearance, or use --appearance light")
 }
 if NSWorkspace.shared.runningApplications.contains(where: { $0.localizedName == "Controluce" }) {
     fail("Controluce is already open: close it first")
@@ -292,7 +293,9 @@ guard screen.visibleFrame.width >= windowSize.width, screen.visibleFrame.height 
 }
 
 try? FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
-try? FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+for name in appearances {
+    try? FileManager.default.createDirectory(at: output.appendingPathComponent(name), withIntermediateDirectories: true)
+}
 
 /// Read before the new images change the working copy.
 let commit = run("/usr/bin/git", ["-C", repo.path, "describe", "--always", "--dirty"]).output
@@ -344,156 +347,175 @@ do {
 
 // MARK: - Session
 
-print("Opening the app: hands off mouse and keyboard…")
-let configuration = NSWorkspace.OpenConfiguration()
-configuration.arguments = settings + (light ? ["-NSRequiresAquaSystemAppearance", "YES"] : [])
-configuration.createsNewApplicationInstance = true
-NSWorkspace.shared.openApplication(at: appURL, configuration: configuration) { running, error in
-    let message = error?.localizedDescription
-    DispatchQueue.main.async {
-        if let running { launched = running } else { fail(message ?? "the app did not open") }
+var appearance = ""   // the one being taken
+
+/// Opens the app, takes the images in the current appearance and closes it.
+func takeImages() {
+    var windowSize = windowSize   // adjusted below
+    print("Opening the app (\(appearance)): hands off mouse and keyboard…")
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.arguments = settings + (appearance == "light" ? ["-NSRequiresAquaSystemAppearance", "YES"] : [])
+    configuration.createsNewApplicationInstance = true
+    NSWorkspace.shared.openApplication(at: appURL, configuration: configuration) { running, error in
+        let message = error?.localizedDescription
+        DispatchQueue.main.async {
+            if let running { launched = running } else { fail(message ?? "the app did not open") }
+        }
     }
-}
-_ = wait("the app") { launched }
-_ = wait("the first window") { windows.first }
-launched!.activate()
-pause(1)
+    _ = wait("the app") { launched }
+    _ = wait("the first window") { windows.first }
+    launched!.activate()
+    pause(1)
 
-/// Top left corner of the window, centered on the display (in the coordinates of the interface, from the top).
-let origin = CGPoint(x: (screen.visibleFrame.midX - windowSize.width / 2).rounded(),
-                     y: (NSScreen.screens[0].frame.maxY - screen.visibleFrame.maxY + 10).rounded())
-func place(_ element: Element, at point: CGPoint, size: CGSize? = nil) {
-    var p = point
-    AXUIElementSetAttributeValue(element.ref, "AXPosition" as CFString, AXValueCreate(.cgPoint, &p)!)
-    if var s = size { AXUIElementSetAttributeValue(element.ref, "AXSize" as CFString, AXValueCreate(.cgSize, &s)!) }
-    pause(0.5)
-}
-
-menu("File", "Open Tone-Mapping Parameters")
-openPanel(path: profileFile.path)
-openPanel()   // the folder of the photos, already selected: the parameters are next to them
-place(mainWindow, at: origin, size: windowSize)
-
-/// Shows a photo, and checks that it is the current one.
-func show(_ photo: String) {
-    let title = { mainWindow.string("AXTitle") + " " + mainWindow.string("AXDescription") }
-    if title().contains("\(photo),") { return }
-    guard let thumbnail = mainWindow.find("AXButton", photo) else { fail("no thumbnail for \(photo)") }
-    click(thumbnail)
-    _ = wait("the photo \(photo)") { title().contains("\(photo),") ? true : nil }
-}
-_ = wait("the thumbnails") { mainWindow.find("AXButton", (photos.last! as NSString).deletingPathExtension) }
-
-/// An element of the main window, by one of its texts.
-func item(_ text: String, _ role: String? = nil) -> Element {
-    wait("“\(text)”", seconds: 8) { mainWindow.find(role) { $0.hasPrefix(text) } }
-}
-/// The side panel, from the top of one element to the bottom of another.
-func panel(_ top: String, _ bottom: String) -> CGRect {
-    let w = mainWindow.frame, y = item(top).frame.minY - 11
-    return CGRect(x: w.maxX - 299, y: y, width: 299, height: item(bottom).frame.maxY + 12 - y)
-}
-func save(_ name: String, _ image: CGImage, _ area: CGRect) {
-    write(part(image, of: mainWindow, area), "screenshot_" + name)
-}
-
-// MARK: - The images
-
-show(mainPhoto)
-menu("View", "Tonemapped SDR")
-var frame: CGRect { mainWindow.frame }
-/// Where the photo is shown, and the row under it.
-let toolbarHeight = wait("the toolbar") { mainWindow.find("AXToolbar") { _ in true } }.frame.height
-func measuredPreview() -> CGRect {
-    CGRect(x: frame.minX, y: frame.minY + toolbarHeight, width: frame.width - 300,
-           height: item("Color Space").frame.minY - 15 - frame.minY - toolbarHeight)
-}
-let photoAspect: CGFloat = {
-    guard let source = CGImageSourceCreateWithURL(photoFolder.appendingPathComponent(mainPhoto + ".png") as CFURL, nil),
-          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-          let w = properties[kCGImagePropertyPixelWidth] as? CGFloat, let h = properties[kCGImagePropertyPixelHeight] as? CGFloat
-    else { fail("cannot read \(mainPhoto).png") }
-    return w / h
-}()
-let current = measuredPreview()
-windowSize.height += (current.width / photoAspect - current.height).rounded()
-place(mainWindow, at: origin, size: windowSize)
-guard abs(frame.height - windowSize.height) < 1 else {
-    fail("the window needs a height of \(Int(windowSize.height)), it got \(Int(frame.height)): use a larger display")
-}
-let previewArea = measuredPreview()
-print("Window: \(Int(frame.width)) × \(Int(frame.height)), photo: \(previewArea.width) × \(previewArea.height)")
-/// Upper part of the photo, where the clipped pixels are.
-let summit = CGRect(x: previewArea.minX, y: previewArea.minY + 1, width: previewArea.width, height: previewArea.height * 0.5)
-let infoRow = CGRect(x: frame.minX, y: previewArea.maxY, width: previewArea.width, height: 58)
-
-if wanted("histograms", "preview_modes", "clipping_mask", "auto_mode", "slider_peakmax") {
-    let image = settled(mainWindow)
-    if wanted("histograms") { save("histograms", image, panel("HDR Input", "Clipping Overlay")) }
-    if wanted("preview_modes") {
-        save("preview_modes", image, CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: toolbarHeight))
+    /// Top left corner of the window, centered on the display (in the coordinates of the interface, from the top).
+    let origin = CGPoint(x: (screen.visibleFrame.midX - windowSize.width / 2).rounded(),
+                         y: (NSScreen.screens[0].frame.maxY - screen.visibleFrame.maxY + 10).rounded())
+    /// Moves and resizes a window; while it is busy a request can get lost, so it is repeated.
+    func place(_ element: Element, at point: CGPoint, size: CGSize? = nil) {
+        for _ in 0..<10 {
+            var p = point
+            AXUIElementSetAttributeValue(element.ref, "AXPosition" as CFString, AXValueCreate(.cgPoint, &p)!)
+            if var s = size { AXUIElementSetAttributeValue(element.ref, "AXSize" as CFString, AXValueCreate(.cgSize, &s)!) }
+            pause(0.5)
+            let now = element.frame
+            if abs(now.minX - p.x) < 1, abs(now.minY - p.y) < 1,
+               size == nil || (abs(now.width - size!.width) < 1 && abs(now.height - size!.height) < 1) { return }
+        }
+        let now = element.frame
+        fail("a window should be at \(point), size \(size.map { "\($0)" } ?? "any"), but it is at \(now.origin), size \(now.size): "
+            + "the display may be too small")
     }
-    if wanted("clipping_mask") { write(reduced(part(image, of: mainWindow, summit)), "screenshot_clipping_mask") }
-    if wanted("auto_mode") { save("auto_mode", image, panel("Source Headroom", "Auto")) }
-    if wanted("slider_peakmax") { save("slider_peakmax", image, panel("Source Headroom", "Brighter")) }
-}
-for (method, name) in [("Percentile", "slider_percentile"), ("Direct", "slider_direct")] where wanted(name) {
-    click(item(method, "AXRadioButton"))
-    save(name, settled(mainWindow), panel("Source Headroom", "Brighter"))
-}
-if wanted("slider_percentile", "slider_direct") { click(item("Peak Max", "AXRadioButton")) }
-if wanted("slider_target") {
-    click(item("Target Headroom", "AXButton"))
-    save("slider_target", settled(mainWindow), panel("Target Headroom", "Leave at 1"))
-    click(item("Target Headroom", "AXButton"))
-}
-if wanted("EDR_readout") {
-    menu("View", "HDR Input")
-    save("EDR_readout", settled(mainWindow), infoRow)
-}
-if wanted("settings") {
-    menu("Controluce", "Settings")
-    for (pane, name) in [("General", "screenshot_settings_general"), ("Export", "screenshot_settings")] {
-        let settingsWindow = wait("Settings") { windows.first { $0.find("AXToolbar") { _ in true }?.find("AXButton", pane) != nil } }
-        click(settingsWindow.find("AXButton", pane)!)
-        write(settled(window(pane)), name)
+
+    menu("File", "Open Tone-Mapping Parameters")
+    openPanel(path: profileFile.path)
+    openPanel()   // the folder of the photos, already selected: the parameters are next to them
+    place(mainWindow, at: origin, size: windowSize)
+
+    /// Shows a photo, and checks that it is the current one.
+    func show(_ photo: String) {
+        let title = { mainWindow.string("AXTitle") + " " + mainWindow.string("AXDescription") }
+        if title().contains("\(photo),") { return }
+        guard let thumbnail = mainWindow.find("AXButton", photo) else { fail("no thumbnail for \(photo)") }
+        click(thumbnail)
+        _ = wait("the photo \(photo)") { title().contains("\(photo),") ? true : nil }
     }
-    click(wait("the close button") { windows.first { $0.string("AXTitle") == "Export" }?.all.first { $0.string("AXSubrole") == "AXCloseButton" } })
-}
-if wanted("stats_panel", "main") {
-    _ = settled(mainWindow)   // no legend before the clipping is measured
-    menu("View", "Show Clipping Legend")
-    let legend = window("Clipping Legend")
-    place(legend, at: CGPoint(x: origin.x + 40, y: origin.y + 40))
-    let legendImage = settled(legend)
-    if wanted("stats_panel") { write(legendImage, "screenshots_stats_panel") }
-    click(legend.all.first { $0.string("AXSubrole") == "AXCloseButton" }!)
-    if wanted("main") {
-        menu("View", "Compare")
-        _ = settled(mainWindow)
-        let side = { mainWindow.all.first { $0.texts.contains { $0.hasPrefix("Right side") } } }
-        click(wait("the menu of the right side") { side() })
-        pause(0.4)
-        for code in [125, 125, 36] { key(CGKeyCode(code)); pause(0.15) }   // second item: Tonemapped SDR
-        _ = wait("SDR on the right side") { side()?.texts.contains { $0.contains("Tonemapped SDR") } == true ? true : nil }
-        write(reduced(sideBySide(settled(mainWindow), legendImage), width: 1800), "screenshot")
+    _ = wait("the thumbnails") { mainWindow.find("AXButton", (photos.last! as NSString).deletingPathExtension) }
+
+    /// An element of the main window, by one of its texts.
+    func item(_ text: String, _ role: String? = nil) -> Element {
+        wait("“\(text)”", seconds: 8) { mainWindow.find(role) { $0.hasPrefix(text) } }
     }
+    /// The side panel, from the top of one element to the bottom of another.
+    func panel(_ top: String, _ bottom: String) -> CGRect {
+        let w = mainWindow.frame, y = item(top).frame.minY - 11
+        return CGRect(x: w.maxX - 299, y: y, width: 299, height: item(bottom).frame.maxY + 12 - y)
+    }
+    func save(_ name: String, _ image: CGImage, _ area: CGRect) {
+        write(part(image, of: mainWindow, area), "screenshot_" + name)
+    }
+
+    // The images
+
+    show(mainPhoto)
+    menu("View", "Tonemapped SDR")
+    var frame: CGRect { mainWindow.frame }
+    /// Where the photo is shown, and the row under it.
+    let toolbarHeight = wait("the toolbar") { mainWindow.find("AXToolbar") { _ in true } }.frame.height
+    func measuredPreview() -> CGRect {
+        CGRect(x: frame.minX, y: frame.minY + toolbarHeight, width: frame.width - 300,
+               height: item("Color Space").frame.minY - 15 - frame.minY - toolbarHeight)
+    }
+    let photoAspect: CGFloat = {
+        guard let source = CGImageSourceCreateWithURL(photoFolder.appendingPathComponent(mainPhoto + ".png") as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = properties[kCGImagePropertyPixelWidth] as? CGFloat, let h = properties[kCGImagePropertyPixelHeight] as? CGFloat
+        else { fail("cannot read \(mainPhoto).png") }
+        return w / h
+    }()
+    let current = measuredPreview()
+    windowSize.height += (current.width / photoAspect - current.height).rounded()
+    place(mainWindow, at: origin, size: windowSize)
+    let previewArea = measuredPreview()
+    print("Window: \(Int(frame.width)) × \(Int(frame.height)), photo: \(previewArea.width) × \(previewArea.height)")
+    /// Upper part of the photo, where the clipped pixels are.
+    let summit = CGRect(x: previewArea.minX, y: previewArea.minY + 1, width: previewArea.width, height: previewArea.height * 0.5)
+    let infoRow = CGRect(x: frame.minX, y: previewArea.maxY, width: previewArea.width, height: 58)
+
+    if wanted("histograms", "preview_modes", "clipping_mask", "auto_mode", "slider_peakmax") {
+        let image = settled(mainWindow)
+        if wanted("histograms") { save("histograms", image, panel("HDR Input", "Clipping Overlay")) }
+        if wanted("preview_modes") {
+            save("preview_modes", image, CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: toolbarHeight))
+        }
+        if wanted("clipping_mask") { write(reduced(part(image, of: mainWindow, summit)), "screenshot_clipping_mask") }
+        if wanted("auto_mode") { save("auto_mode", image, panel("Source Headroom", "Auto")) }
+        if wanted("slider_peakmax") { save("slider_peakmax", image, panel("Source Headroom", "Brighter")) }
+    }
+    for (method, name) in [("Percentile", "slider_percentile"), ("Direct", "slider_direct")] where wanted(name) {
+        click(item(method, "AXRadioButton"))
+        save(name, settled(mainWindow), panel("Source Headroom", "Brighter"))
+    }
+    if wanted("slider_percentile", "slider_direct") { click(item("Peak Max", "AXRadioButton")) }
+    if wanted("slider_target") {
+        click(item("Target Headroom", "AXButton"))
+        save("slider_target", settled(mainWindow), panel("Target Headroom", "Leave at 1"))
+        click(item("Target Headroom", "AXButton"))
+    }
+    if wanted("EDR_readout") {
+        menu("View", "HDR Input")
+        save("EDR_readout", settled(mainWindow), infoRow)
+    }
+    if wanted("settings") {
+        menu("Controluce", "Settings")
+        for (pane, name) in [("General", "screenshot_settings_general"), ("Export", "screenshot_settings")] {
+            let settingsWindow = wait("Settings") { windows.first { $0.find("AXToolbar") { _ in true }?.find("AXButton", pane) != nil } }
+            click(settingsWindow.find("AXButton", pane)!)
+            write(settled(window(pane)), name)
+        }
+        click(wait("the close button") { windows.first { $0.string("AXTitle") == "Export" }?.all.first { $0.string("AXSubrole") == "AXCloseButton" } })
+    }
+    if wanted("stats_panel", "main") {
+        _ = settled(mainWindow)   // no legend before the clipping is measured
+        menu("View", "Show Clipping Legend")
+        let legend = window("Clipping Legend")
+        place(legend, at: CGPoint(x: origin.x + 40, y: origin.y + 40))
+        let legendImage = settled(legend)
+        if wanted("stats_panel") { write(legendImage, "screenshots_stats_panel") }
+        click(legend.all.first { $0.string("AXSubrole") == "AXCloseButton" }!)
+        if wanted("main") {
+            menu("View", "Compare")
+            _ = settled(mainWindow)
+            let side = { mainWindow.all.first { $0.texts.contains { $0.hasPrefix("Right side") } } }
+            click(wait("the menu of the right side") { side() })
+            pause(0.4)
+            for code in [125, 125, 36] { key(CGKeyCode(code)); pause(0.15) }   // second item: Tonemapped SDR
+            _ = wait("SDR on the right side") { side()?.texts.contains { $0.contains("Tonemapped SDR") } == true ? true : nil }
+            write(reduced(sideBySide(settled(mainWindow), legendImage), width: 1800), "screenshot")
+        }
+    }
+
+    launched!.terminate()
+    _ = wait("the app to quit") { launched!.isTerminated ? true : nil }
+    launched = nil
+}
+
+for name in appearances {
+    appearance = name
+    takeImages()
 }
 
 // MARK: - The conditions they were taken in
 
-if only == nil {
+if only == nil, appearances.count == 2 {
     let version = Bundle(url: appURL)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     let text = """
         Taken by Scripts/make_screenshots.swift
         Controluce \(version) (\(commit))
         macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
         Display: \(screen.localizedName), scale \(Int(screen.backingScaleFactor)), HDR headroom up to \(String(format: "%.1f", screen.maximumPotentialExtendedDynamicRangeColorComponentValue))
-        Appearance: \(light ? "light" : "dark")
 
         """
     try? text.write(to: output.appendingPathComponent("taken_with.txt"), atomically: true, encoding: .utf8)
 }
-launched?.terminate()
 try? FileManager.default.removeItem(at: temporary)
 print("Done: \(output.path)")
