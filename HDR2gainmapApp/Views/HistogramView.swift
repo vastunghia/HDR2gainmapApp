@@ -66,7 +66,7 @@ struct HistogramView: View {
                     .frame(width: 34, alignment: .trailing)
             }
             // It is painted on the SDR view only.
-            .disabled(!viewModel.isCurrentImageValid || viewModel.previewMode != .sdrTonemapped)
+            .disabled(!viewModel.isCurrentImageValid || !viewModel.isShowing(.sdrTonemapped))
             .help("How strongly the clipped pixels are painted on the SDR view")
 
             Button {

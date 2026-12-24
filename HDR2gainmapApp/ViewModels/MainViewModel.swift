@@ -52,11 +52,11 @@ class MainViewModel {
     private(set) var reconstructionErrorStats: ReconstructionErrorStats?
     private var errorStatsToken = 0
 
-    /// Whether the Reconstruction Error view is on screen (Single, or either side of Compare).
-    var isShowingReconstructionError: Bool {
-        isComparison
-            ? (comparisonLeftMode == .reconstructionError || comparisonRightMode == .reconstructionError)
-            : previewMode == .reconstructionError
+    var isShowingReconstructionError: Bool { isShowing(.reconstructionError) }
+
+    /// Whether a view is on screen, alone or on either side of Compare.
+    func isShowing(_ mode: PreviewMode) -> Bool {
+        isComparison ? (comparisonLeftMode == mode || comparisonRightMode == mode) : previewMode == mode
     }
 
     /// Per-image snapshot of the preview pane's view-state, so returning to an image restores how it
@@ -865,6 +865,10 @@ class MainViewModel {
         let token = previewToken   // not a new request: the running one, if any, stays valid
 
         Task {
+            if isComparison {
+                await refreshComparison(for: image, token: token)
+                return
+            }
             do {
                 let preview = try await processor.generatePreview(for: image, mode: mode) { [weak self] clipped, total, detailedStats in
                     Task { @MainActor in
