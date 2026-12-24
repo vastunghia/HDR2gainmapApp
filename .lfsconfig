@@ -1,0 +1,4 @@
+# The photos for Scripts/make_screenshots.swift (600 MB) are not downloaded by a normal clone or by the CI. To get them:
+#   git lfs pull --include="TestAssets/for_screenshots" --exclude=""
+[lfs]
+	fetchexclude = TestAssets/for_screenshots

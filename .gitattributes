@@ -1,1 +1,2 @@
 TestAssets/*.png filter=lfs diff=lfs merge=lfs -text
+TestAssets/for_screenshots/*.png filter=lfs diff=lfs merge=lfs -text

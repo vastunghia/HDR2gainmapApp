@@ -11,8 +11,8 @@
 //
 // Needs, for the app it is run from (Terminal): System Settings > Privacy & Security > Accessibility and
 // Screen Recording. Hands off mouse and keyboard while it runs, about two minutes.
-// Photos and their parameters: TestAssets/for_screenshots/. Only the parameters are in the repository: the photos
-// (600 MB) have to be copied there.
+// Photos and their parameters: TestAssets/for_screenshots/. A normal clone leaves out the photos (600 MB); get them with
+//   git lfs pull --include="TestAssets/for_screenshots" --exclude=""
 
 import AppKit
 import ApplicationServices
@@ -21,7 +21,8 @@ import UniformTypeIdentifiers
 
 // MARK: - Fixed conditions
 
-let windowSize = CGSize(width: 1280, height: 800)
+/// The narrowest window, as the photos are mostly vertical; as tall as the clipping legend, shown next to it.
+let windowSize = CGSize(width: 960, height: 988)
 let bundleID = "it.vastunghia.HDR2gainmapApp.screenshots"
 let accentColor = "4"        // blue
 /// Name the folder of the photos has in the images.
@@ -217,6 +218,17 @@ func reduced(_ image: CGImage, width: Int = 1600) -> CGImage {
     return context.makeImage()!
 }
 
+/// Two windows next to each other, aligned at the top, on a transparent background.
+func sideBySide(_ left: CGImage, _ right: CGImage) -> CGImage {
+    let gap = Int(16 * screen.backingScaleFactor), height = max(left.height, right.height)
+    let context = CGContext(data: nil, width: left.width + gap + right.width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: left.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.draw(left, in: CGRect(x: 0, y: height - left.height, width: left.width, height: left.height))
+    context.draw(right, in: CGRect(x: left.width + gap, y: height - right.height, width: right.width, height: right.height))
+    return context.makeImage()!
+}
+
 func write(_ image: CGImage, _ name: String) {
     let url = output.appendingPathComponent(name + ".png")
     guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
@@ -276,7 +288,7 @@ let screen: NSScreen = {
 if screen.backingScaleFactor < 2 { print("note: \(screen.localizedName) is not a Retina display, images will have half the detail") }
 guard screen.visibleFrame.width >= windowSize.width, screen.visibleFrame.height >= windowSize.height else {
     fail("the window (\(Int(windowSize.width)) × \(Int(windowSize.height))) does not fit on \(screen.localizedName): "
-        + "choose “More Space” in System Settings > Displays")
+        + "use a larger one with --display, or choose “More Space” in System Settings > Displays")
 }
 
 try? FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
@@ -307,14 +319,21 @@ if let path = options["--app"] {
 let originals = repo.appendingPathComponent("TestAssets/for_screenshots")
 let photoFolder = repo.appendingPathComponent("build/screenshots-photos/\(folderName)")
 let profileFile = photoFolder.appendingPathComponent(parametersFile)
+/// Not downloaded yet, a photo is a tiny Git LFS text file.
 let photos = ((try? FileManager.default.contentsOfDirectory(atPath: originals.path)) ?? [])
-    .filter { $0.hasSuffix(".png") }.sorted()
+    .filter { name in
+        let size = try? originals.appendingPathComponent(name).resourceValues(forKeys: [.fileSizeKey]).fileSize
+        return name.hasSuffix(".png") && (size ?? 0) > 10_000
+    }.sorted()
 do {
     let data = try Data(contentsOf: originals.appendingPathComponent(parametersFile))
     let profile = try JSONSerialization.jsonObject(with: data) as? [String: Any]
     let needed = (profile?["images"] as? [[String: Any]] ?? []).compactMap { $0["fileName"] as? String } + [mainPhoto + ".png"]
     let missing = Set(needed).subtracting(photos).sorted()
-    if !missing.isEmpty { fail("copy the photos to \(originals.path) first; missing: " + missing.joined(separator: ", ")) }
+    if !missing.isEmpty { 
+        fail("missing photos: " + missing.joined(separator: ", ")
+            + "\nget them with: git lfs pull --include=\"TestAssets/for_screenshots\" --exclude=\"\"")
+     }
     // Made again each time: the photos may have changed.
     try? FileManager.default.removeItem(at: photoFolder)
     try FileManager.default.createDirectory(at: photoFolder, withIntermediateDirectories: true)
@@ -431,25 +450,24 @@ if wanted("settings") {
     }
     click(wait("the close button") { windows.first { $0.string("AXTitle") == "Export" }?.all.first { $0.string("AXSubrole") == "AXCloseButton" } })
 }
-if wanted("stats_panel") {
+if wanted("stats_panel", "main") {
     _ = settled(mainWindow)   // no legend before the clipping is measured
     menu("View", "Show Clipping Legend")
     let legend = window("Clipping Legend")
     place(legend, at: CGPoint(x: origin.x + 40, y: origin.y + 40))
     let legendImage = settled(legend)
-    write(legendImage, "screenshots_stats_panel")
+    if wanted("stats_panel") { write(legendImage, "screenshots_stats_panel") }
     click(legend.all.first { $0.string("AXSubrole") == "AXCloseButton" }!)
-}
-if wanted("main") {
-    _ = settled(mainWindow)
-    menu("View", "Compare")
-    _ = settled(mainWindow)
-    let side = { mainWindow.all.first { $0.texts.contains { $0.hasPrefix("Right side") } } }
-    click(wait("the menu of the right side") { side() })
-    pause(0.4)
-    for code in [125, 125, 36] { key(CGKeyCode(code)); pause(0.15) }   // second item: Tonemapped SDR
-    _ = wait("SDR on the right side") { side()?.texts.contains { $0.contains("Tonemapped SDR") } == true ? true : nil }
-    write(reduced(settled(mainWindow)), "screenshot")
+    if wanted("main") {
+        menu("View", "Compare")
+        _ = settled(mainWindow)
+        let side = { mainWindow.all.first { $0.texts.contains { $0.hasPrefix("Right side") } } }
+        click(wait("the menu of the right side") { side() })
+        pause(0.4)
+        for code in [125, 125, 36] { key(CGKeyCode(code)); pause(0.15) }   // second item: Tonemapped SDR
+        _ = wait("SDR on the right side") { side()?.texts.contains { $0.contains("Tonemapped SDR") } == true ? true : nil }
+        write(reduced(sideBySide(settled(mainWindow), legendImage), width: 1800), "screenshot")
+    }
 }
 
 // MARK: - The conditions they were taken in
