@@ -194,6 +194,9 @@ func capture(_ element: Element) -> CGImage {
 
 /// Captures a window once it has stopped changing.
 func settled(_ element: Element) -> CGImage {
+    // Off the controls (bottom right corner of the main window), which change under the pointer.
+    let corner = CGPoint(x: mainWindow.frame.maxX - 20, y: mainWindow.frame.maxY - 20)
+    CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: corner, mouseButton: .left)?.post(tap: .cghidEventTap)
     pause(0.8)
     var last: Data?
     for _ in 0..<60 {
@@ -419,9 +422,9 @@ func takeImages() {
         wait("“\(text)”", seconds: 8) { mainWindow.find(role) { $0.hasPrefix(text) } }
     }
     /// The side panel, from the top of one element to the bottom of another.
-    func panel(_ top: String, _ bottom: String) -> CGRect {
+    func panel(_ top: String, _ bottom: String, margin: CGFloat = 12) -> CGRect {
         let w = mainWindow.frame, y = item(top).frame.minY - 11
-        return CGRect(x: w.maxX - 299, y: y, width: 299, height: item(bottom).frame.maxY + 12 - y)
+        return CGRect(x: w.maxX - 299, y: y, width: 299, height: item(bottom).frame.maxY + margin - y)
     }
     func save(_ name: String, _ image: CGImage, _ area: CGRect) {
         write(part(image, of: mainWindow, area), "screenshot_" + name)
@@ -461,7 +464,7 @@ func takeImages() {
             save("preview_modes", image, CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: toolbarHeight))
         }
         if wanted("clipping_mask") { write(reduced(part(image, of: mainWindow, summit)), "screenshot_clipping_mask") }
-        if wanted("auto_mode") { save("auto_mode", image, panel("Source Headroom", "Auto")) }
+        if wanted("auto_mode") { save("auto_mode", image, panel("Source Headroom", "Auto", margin: 7)) }
         if wanted("slider_peakmax") { save("slider_peakmax", image, panel("Source Headroom", "Brighter")) }
     }
     for (method, name) in [("Percentile", "slider_percentile"), ("Direct", "slider_direct")] where wanted(name) {
