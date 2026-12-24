@@ -22,6 +22,9 @@ struct HDR2gainmapApp: App {
         .commands {
             OpenFolderCommands()
             SettingsProfileCommands()
+            ExportCommands()
+            PreviewCommands()
+            ImageCommands()
             AppInfoCommands()
             HelpMenuCommands()
         }

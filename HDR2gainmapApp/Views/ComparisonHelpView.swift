@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Informational sheet shown when entering Compare mode, explaining how to assign the two sides via
-/// drag & drop. Includes a "Do not show again" toggle bound to the persisted preference.
+/// Informational sheet shown when entering Compare mode, explaining how to choose what each side
+/// shows. Includes a "Do not show again" toggle bound to the persisted preference.
 struct ComparisonHelpView: View {
     @Binding var dontShowAgain: Bool
     @Environment(\.dismiss) private var dismiss
@@ -12,9 +12,8 @@ struct ComparisonHelpView: View {
                 .font(.title3.weight(.semibold))
 
             Text("""
-                 Drag a preview from “Available previews” onto the left or right half of the image \
-                 to choose what each side shows, or pick it from the menu at the top of that side. Drag \
-                 the divider to move the split.
+                 Choose what each side shows from the menu at its top corner, and drag the divider to \
+                 move the split. To go back to a single view, click it in the toolbar.
 
                  Click the image to zoom toward a point, click again to reset, and drag to pan.
                  """)

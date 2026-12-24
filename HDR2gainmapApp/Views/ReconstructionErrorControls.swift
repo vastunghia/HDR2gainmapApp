@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Controls shown with the Reconstruction Error view, in the row under the view chips: the metric
+/// Controls shown with the Reconstruction Error view, in the row under the preview: the metric
 /// picker, a color legend that matches the heatmap kernel, and the summary numbers.
 struct ReconstructionErrorControls: View {
     /// Written here, read by the engine (`ReconstructionErrorMetric.current`); `ContentView` re-renders

@@ -1,5 +1,4 @@
 import SwiftUI
-import CoreTransferable
 
 /// Shows the current image preview along with loading/error states and a metadata bar.
 struct PreviewPane: View {
@@ -55,9 +54,6 @@ struct PreviewPane: View {
                         )
                         .onContinuousHover(coordinateSpace: .local) { phase in
                             updateHoverCursor(phase, in: geo.size)
-                        }
-                        .dropDestination(for: PreviewDropItem.self) { items, location in
-                            handleDrop(items, at: location, in: geo.size)
                         }
                     }
                         .overlay(
@@ -157,11 +153,24 @@ struct PreviewPane: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             
-            // Metadata bar
+            // Row under the photo: its metadata, or the Reconstruction Error controls with that view.
+            // Fixed height, so changing view never moves the photo.
             if let selectedImage = viewModel.selectedImage {
-                MetadataBar(image: selectedImage, headroomRaw: viewModel.measuredHeadroomRaw,
-                            transparentFraction: viewModel.transparentFraction)
-                    .id(selectedImage.id)
+                Divider()
+                Group {
+                    if viewModel.isShowingReconstructionError && viewModel.isCurrentImageValid {
+                        ReconstructionErrorControls(stats: viewModel.reconstructionErrorStats)
+                            .padding(.horizontal, 16)
+                    } else {
+                        MetadataBar(image: selectedImage, headroomRaw: viewModel.measuredHeadroomRaw,
+                                    transparentFraction: viewModel.transparentFraction,
+                                    showsDisplayHeadroom: showsHDR && viewModel.isCurrentImageValid)
+                            .id(selectedImage.id)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 56)
+                .background(Color(nsColor: .controlBackgroundColor))
             }
         }
     }
@@ -172,6 +181,13 @@ struct PreviewPane: View {
             ? "\(viewModel.comparisonLeftMode.displayName) compared with \(viewModel.comparisonRightMode.displayName)"
             : viewModel.previewMode.displayName
         return "\(viewModel.selectedImage?.fileName ?? "Image"), \(views)"
+    }
+
+    /// Whether a view on screen uses the display's extended range.
+    private var showsHDR: Bool {
+        viewModel.isComparison
+            ? (viewModel.comparisonLeftMode.isHDR || viewModel.comparisonRightMode.isHDR)
+            : viewModel.previewMode.isHDR
     }
 
     /// Coordinate space name for the preview area (used by the divider grip drag).
@@ -190,7 +206,7 @@ struct PreviewPane: View {
         if viewModel.isComparison {
             EDRMetalImageView(
                 ciImage: nil,
-                isHDR: viewModel.comparisonLeftMode.isHDR || viewModel.comparisonRightMode.isHDR,
+                isHDR: showsHDR,
                 isZoomed: viewModel.isZoomed,
                 zoomAnchorUnit: viewModel.zoomAnchorUnit,
                 zoomPercent: zoomLevel,
@@ -318,21 +334,6 @@ struct PreviewPane: View {
         .accessibilityValue(current.displayName)
     }
 
-    /// Handles a drop onto the preview: a chip is assigned to the left or right half by drop x (Compare
-    /// only), a folder is opened as anywhere else on the window.
-    private func handleDrop(_ items: [PreviewDropItem], at location: CGPoint, in size: CGSize) -> Bool {
-        switch items.first {
-        case .chip(let rawValue):
-            guard viewModel.isComparison, let mode = PreviewMode(rawValue: rawValue) else { return false }
-            viewModel.assignComparison(mode, toLeft: location.x < size.width / 2)
-            return true
-        case .file(let url):
-            return viewModel.openDroppedFolder([url])
-        case nil:
-            return false
-        }
-    }
-
     /// Reference image extent (pixels) for gesture geometry: a comparison side in Compare mode, else
     /// the single preview. Must be mode-aware: `currentPreviewCIImage` is not refreshed in Compare
     /// mode (the single-render branch is skipped), so it can hold a stale previous image — using it
@@ -446,40 +447,28 @@ struct PreviewPane: View {
     }
 }
 
-/// What can be dropped on the preview. One type for both: the innermost drop destination takes the whole
-/// drag, so one for chips only would swallow the folders meant for the window's own destination.
-enum PreviewDropItem: Transferable {
-    case chip(String)
-    case file(URL)
-
-    static var transferRepresentation: some TransferRepresentation {
-        // The URL first: Finder drags carry a plain-text name too.
-        ProxyRepresentation(importing: { (url: URL) in PreviewDropItem.file(url) })
-        ProxyRepresentation(importing: { (text: String) in PreviewDropItem.chip(text) })
-    }
-}
-
 /// Displays lightweight metadata for the selected HDR image.
 struct MetadataBar: View {
     let image: HDRImage
     let headroomRaw: Float
     let transparentFraction: Double
+    /// With an HDR view on screen, the headroom the display is giving it closes the row.
+    let showsDisplayHeadroom: Bool
     
     @State private var metadata: ImageMetadata?
     @State private var loadError: Bool = false
     
     var body: some View {
-        VStack(spacing: 8) {
-            Divider()
-            
+        Group {
             if let metadata = metadata {
-                // In a narrow window the decorative icons go first, so every value stays on one line.
+                // Every value stays on one line: in a narrow window the decorative icons go first,
+                // then the file size and the bit depth.
                 ViewThatFits(in: .horizontal) {
                     items(metadata, spacing: 20, showsIcons: true)
                     items(metadata, spacing: 14, showsIcons: false)
+                    items(metadata, spacing: 14, showsIcons: false, essentialOnly: true)
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 12)
             } else if loadError {
                 HStack {
                     Image(systemName: "info.circle")
@@ -488,7 +477,6 @@ struct MetadataBar: View {
                         .font(.caption)
                         .foregroundStyle(Color.detailText)
                 }
-                .padding(.vertical, 12)
             } else {
                 HStack {
                     ProgressView()
@@ -497,10 +485,8 @@ struct MetadataBar: View {
                         .font(.caption)
                         .foregroundStyle(Color.detailText)
                 }
-                .padding(.vertical, 12)
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor))
         .task(id: image.id) {  // Keyed by image.id so this runs only when the image changes.
             // This task re-runs only when image.id changes, not on every re-render.
             // print("📋 [MetadataBar.task] Loading metadata for: \(image.fileName)")
@@ -516,7 +502,8 @@ struct MetadataBar: View {
         }
     }
 
-    private func items(_ metadata: ImageMetadata, spacing: CGFloat, showsIcons: Bool) -> some View {
+    private func items(_ metadata: ImageMetadata, spacing: CGFloat, showsIcons: Bool,
+                       essentialOnly: Bool = false) -> some View {
         HStack(spacing: spacing) {
             if metadata.colorSpace != "Unknown" {
                 MetadataItem(
@@ -549,7 +536,7 @@ struct MetadataBar: View {
                 )
             }
 
-            if metadata.bitDepth > 0 {
+            if metadata.bitDepth > 0 && !essentialOnly {
                 MetadataItem(
                     icon: "square.stack.3d.up",
                     label: "Bit Depth",
@@ -563,7 +550,7 @@ struct MetadataBar: View {
                 value: String(format: "%.1f", headroomRaw) + " (" + String(format: "%.1f", log2(headroomRaw)) + " stops)"
             )
 
-            if metadata.fileSize > 0 {
+            if metadata.fileSize > 0 && !essentialOnly {
                 MetadataItem(
                     icon: "doc",
                     label: "File Size",
@@ -580,6 +567,10 @@ struct MetadataBar: View {
                 )
                 .help("This image has transparent areas. The exported HEIC has no transparency: "
                       + "they become black. Crop or fill them in your editor to avoid it.")
+            }
+
+            if showsDisplayHeadroom {
+                DisplayHeadroomItem()
             }
         }
         .lineLimit(1)
@@ -600,55 +591,33 @@ extension EnvironmentValues {
  not on every view re-render (e.g., when headroom updates).
  - HDRImage.loadMetadata() is expected to be fast and cache-friendly (read header + cache results by URL).
  */
-// MARK: - EDR Headroom Indicator
+// MARK: - Display headroom
 
-/// Live readout of the active screen's EDR headroom (current vs. potential), so it's easy to see
+/// Live readout of the headroom the display is giving the HDR view on screen, so it's easy to see
 /// whether EDR actually activated. There is no KVO for these `NSScreen` properties, so it polls
-/// roughly once per second via `TimelineView`. `current` rises above 1.0 once the system grants
-/// headroom (e.g. when the EDR Metal surface is on screen showing HDR content).
-struct EDRHeadroomIndicator: View {
-    /// When false (SDR / gain-map views) the numbers are shown as "n/a": EDR isn't used there.
-    let active: Bool
-
+/// roughly once per second via `TimelineView`. The value rises above 1.0 once the system grants
+/// headroom; a warning icon marks an HDR view that gets none.
+struct DisplayHeadroomItem: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let screen = NSScreen.main
             let current = screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1.0
             let potential = screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1.0
-            HStack(spacing: 6) {
-                // The state is told by the symbol's shape as well as by its color: a plain sun when the
-                // display gives headroom, a warning badge when an HDR view gets none.
-                Image(systemName: !active || current > 1.01 ? "sun.max.fill" : "sun.max.trianglebadge.exclamationmark")
-                    .font(.caption)
-                    .foregroundStyle(!active ? Color.detailText : (current > 1.01 ? Color.green : Color.orange))
-                    .accessibilityHidden(true)
-                Text("Display Headroom (current / potential):")
-                    .font(.caption)
-                    .foregroundStyle(Color.detailText)
-                if active {
-                    HStack(spacing: 4) {
-                        headroomValue(current)
-                        Text("/").font(.caption).foregroundStyle(Color.detailText)
-                        headroomValue(potential)
-                    }
-                } else {
-                    Text("n/a / n/a")
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundStyle(Color.detailText)
-                }
-                Spacer(minLength: 0)
-            }
-            .accessibilityElement(children: .combine)
+            let isActive = current > 1.01
+            MetadataItem(icon: isActive ? "display" : "exclamationmark.triangle",
+                         label: "Display Headroom",
+                         value: Self.text(current),
+                         iconColor: isActive ? nil : .orange)
+                .monospacedDigit()
+                .help((isActive ? "Extra brightness this display is giving the HDR image now."
+                                : "This display is not giving the HDR image any extra brightness: highlights look clipped.")
+                      + " The most it can give: \(Self.text(potential)).")
         }
     }
 
-    /// One headroom value, e.g. "8.0 (3.0 stops)" — 1.0 (0.0 stops) means no headroom.
-    private func headroomValue(_ value: CGFloat) -> some View {
-        Text(String(format: "%.1f (%.1f stops)", value, log2(max(value, 1.0))))
-            .font(.caption)
-            .fontWeight(.medium)
-            .monospacedDigit()
+    /// E.g. "8.0 (3.0 stops)"; 1.0 (0.0 stops) means no headroom.
+    private static func text(_ value: CGFloat) -> String {
+        String(format: "%.1f (%.1f stops)", value, log2(max(value, 1.0)))
     }
 }
 

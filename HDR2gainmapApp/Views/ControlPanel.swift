@@ -88,7 +88,7 @@ struct ControlPanel: View {
                     
                     Divider()
                     
-                    // Export actions
+                    // Export options (the export itself is in the toolbar and in the File menu)
                     ExportSection(viewModel: viewModel)
                         .padding(.top, 12)
                 } else {
@@ -273,8 +273,7 @@ struct TonemapControlsSection: View {
             // Reset button
             HStack {
                 Button("Reset to defaults") {
-                    settings.resetDefaults(measuredHeadroom: max(1.0, viewModel.measuredHeadroom))
-                    onSettingsChange()
+                    viewModel.resetSelectedImageToDefaults()
                 }
                 .disabled(!viewModel.isCurrentImageValid)
                 
@@ -286,38 +285,6 @@ struct TonemapControlsSection: View {
                     .foregroundStyle(Color.detailText)
             }
 
-            Divider()
-
-            // Save / open the folder's per-image tone-mapping parameters as a JSON profile. Grouped
-            // here with the tone-mapping controls (and their Reset) since that is what they persist.
-            VStack(spacing: 8) {
-                Button(action: {
-                    viewModel.exportSettingsProfile()
-                }) {
-                    Label("Save Tone-Mapping Parameters", systemImage: "square.and.arrow.down")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(viewModel.images.isEmpty || viewModel.isExporting)
-                .help("Save the tone-mapping parameters of this folder to a JSON profile")
-
-                Button(action: {
-                    viewModel.importSettingsProfile()
-                }) {
-                    Label("Open Tone-Mapping Parameters", systemImage: "folder")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(viewModel.isExporting)
-                .help("Open a previously saved tone-mapping parameters profile")
-
-                Text("Parameters are saved automatically for this folder. Save them to a file to share them or move them to another Mac.")
-                    .font(.caption2)
-                    .foregroundStyle(Color.detailText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
         .padding(.horizontal)
     }
@@ -708,43 +675,6 @@ struct ExportSection: View {
                     }
                 }
             }
-            
-            Divider()
-                .padding(.vertical, 4)
-            
-            // Bottoni export (invariati)
-            Button(action: {
-                viewModel.exportCurrentImage()
-            }) {
-                Label("Export Current Image", systemImage: "doc.badge.arrow.up")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(!viewModel.isCurrentImageValid || viewModel.isExporting)
-            
-            Button(action: {
-                viewModel.exportAllImages()
-            }) {
-                Label("Export All Images (\(viewModel.images.count))", systemImage: "doc.on.doc")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .disabled(viewModel.images.isEmpty || viewModel.isExporting)
-
-            // Reminder that the export-related options (HEIC quality, gain map, …) live in the app's
-            // Settings window; the word "Settings" links straight to it.
-            HStack(spacing: 0) {
-                Text("Remember to set export settings in the app ")
-                    .foregroundStyle(Color.detailText)
-                SettingsLink {
-                    Text("Settings")
-                }
-                .buttonStyle(.link)
-            }
-            .font(.caption)
-            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal)
     }

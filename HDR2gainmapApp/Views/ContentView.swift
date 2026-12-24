@@ -113,7 +113,7 @@ struct FolderSelectionView: View {
 
 // MARK: - Main Interface View
 
-/// Main working area with a three-panel layout:
+/// Main working area, under the window toolbar (`MainToolbar`):
 /// - Left: preview + thumbnail bar
 /// - Right: histograms + controls
 struct MainInterfaceView: View {
@@ -124,8 +124,8 @@ struct MainInterfaceView: View {
     private let minRightPanelWidth: CGFloat = 300
     private let maxRightPanelWidth: CGFloat = 600
 
-    // Comparison help dialog (shown on entering Compare unless dismissed permanently).
-    @AppStorage("hideComparisonHelp") private var hideComparisonHelp = false
+    // "Do not show again" of the comparison help (shown by `toggleComparison`).
+    @AppStorage(MainViewModel.hideComparisonHelpKey) private var hideComparisonHelp = false
 
     /// Mirror the export preferences. The gain-map–dependent previews ("Gain Map" / "Final Output")
     /// depend on both the mono/RGB kind and the gain-map resolution, so changing either in Settings
@@ -135,39 +135,10 @@ struct MainInterfaceView: View {
     @AppStorage("appleNativeMatch") private var appleNativeMatch = false
     @AppStorage(ReconstructionErrorMetric.defaultsKey) private var reconstructionErrorMetric =
         ReconstructionErrorMetric.worstChannel.rawValue
-    @State private var showComparisonHelp = false
-
-    /// A preview-mode chip — identical in both modes. In Single it's a button (selected highlighted);
-    /// in Compare it's draggable onto a half of the preview (the menus on the image do the same).
-    @ViewBuilder
-    private func previewChip(_ mode: PreviewMode) -> some View {
-        let isSelected = !viewModel.isComparison && viewModel.previewMode == mode
-        let label = Text(mode.displayName)
-            .font(.caption)
-            .foregroundStyle(isSelected ? Color.white : Color.primary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(isSelected ? Color.accentColor : Color.secondary.opacity(0.15)))
-            .overlay(Capsule().strokeBorder(.secondary.opacity(0.3), lineWidth: 0.5))
-            .contentShape(Capsule())
-            .contentShape(.focusEffect, Capsule())
-
-        if viewModel.isComparison {
-            // Open-hand cursor reminds the user these chips are dragged onto a half, not clicked.
-            label.draggable(mode.rawValue)
-                .cursor(.openHand)
-                .accessibilityAction(named: "Show on Left") { viewModel.assignComparison(mode, toLeft: true) }
-                .accessibilityAction(named: "Show on Right") { viewModel.assignComparison(mode, toLeft: false) }
-        } else {
-            Button {
-                viewModel.previewMode = mode
-                viewModel.handlePreviewModeChange()
-            } label: {
-                label
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-        }
+    /// "photo, 3 of 24"
+    private var subtitle: String {
+        guard let image = viewModel.selectedImage, let index = viewModel.selectedIndex else { return "" }
+        return "\(image.fileName), \(index + 1) of \(viewModel.images.count)"
     }
 
     var body: some View {
@@ -178,69 +149,6 @@ struct MainInterfaceView: View {
             HStack(spacing: 0) {
                 // Left: preview + thumbnail bar.
                 VStack(alignment: .leading, spacing: 0) {
-                    // Single vs Compare (double view) switch.
-                    Text("Select preview mode")
-                        .font(.caption)
-                        .foregroundStyle(Color.detailText)
-                        .padding(.horizontal, 12)
-                        .padding(.top, 8)
-
-                    Picker("Mode", selection: Binding(
-                        get: { viewModel.isComparison },
-                        set: { on in
-                            viewModel.setComparison(on)
-                            if on && !hideComparisonHelp { showComparisonHelp = true }
-                        }
-                    )) {
-                        Text("Single").tag(false)
-                        Text("Compare").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    .padding(.horizontal, 12)
-                    .padding(.top, 4)
-                    .disabled(!viewModel.isCurrentImageValid)
-
-                    // Preview selector: the same chips in both modes (no layout jump). In Single a
-                    // click selects the view; in Compare each chip is dragged onto a half.
-                    Text(viewModel.isComparison
-                         ? "Available previews - Drag them onto the image, or use the menus at its top corners"
-                         : "Available previews")
-                        .font(.caption)
-                        .foregroundStyle(Color.detailText)
-                        .padding(.horizontal, 12)
-                        .padding(.top, 10)
-
-                    FlowLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                        ForEach(PreviewMode.allCases, id: \.self) { mode in
-                            previewChip(mode)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 4)
-                    .disabled(!viewModel.isCurrentImageValid)
-
-                    // Display-headroom readout. Always shown so the layout doesn't jump; the numbers
-                    // read "n/a" in the non-EDR views (SDR / Gain Map), where EDR isn't used. It's a
-                    // display property, not an image one, so it lives here, not in the MetadataBar.
-                    // With the Reconstruction Error view on screen, its controls share the row.
-                    HStack(spacing: 12) {
-                        EDRHeadroomIndicator(active: viewModel.isComparison
-                            ? (viewModel.comparisonLeftMode.isHDR || viewModel.comparisonRightMode.isHDR)
-                            : viewModel.previewMode.isHDR)
-                        if viewModel.isShowingReconstructionError {
-                            ReconstructionErrorControls(stats: viewModel.reconstructionErrorStats)
-                        }
-                    }
-                    .frame(minHeight: 22)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 6)
-                    .padding(.bottom, 6)
-
-                    Divider()
-
                     // Preview pane (center).
                     PreviewPane(viewModel: viewModel)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -251,7 +159,7 @@ struct MainInterfaceView: View {
                     ThumbnailBar(viewModel: viewModel)
                         .frame(height: 140)
                 }
-                .sheet(isPresented: $showComparisonHelp) {
+                .sheet(isPresented: $viewModel.showComparisonHelp) {
                     ComparisonHelpView(dontShowAgain: $hideComparisonHelp)
                 }
 
@@ -299,12 +207,15 @@ struct MainInterfaceView: View {
             .onChange(of: gainMapRGB) { viewModel.refreshAfterGainMapSettingChange() }
             .onChange(of: gainMapSubsampleFactor) { viewModel.refreshAfterGainMapSettingChange() }
             .onChange(of: appleNativeMatch) { viewModel.refreshAfterGainMapSettingChange() }
-            // The Reconstruction Error metric (picker under the view chips) is folded into that view's
+            // The Reconstruction Error metric (picker under the preview) is folded into that view's
             // cache key the same way.
             .onChange(of: reconstructionErrorMetric) { viewModel.refreshAfterGainMapSettingChange() }
         }
         // Below this the preview has no room left next to the controls.
-        .frame(minWidth: 960, minHeight: 640)
+        .frame(minWidth: 960, minHeight: 600)
+        .toolbar { MainToolbar(viewModel: viewModel) }
+        .navigationTitle(viewModel.inputFolderURL?.lastPathComponent ?? "Controluce")
+        .navigationSubtitle(subtitle)
     }
 }
 

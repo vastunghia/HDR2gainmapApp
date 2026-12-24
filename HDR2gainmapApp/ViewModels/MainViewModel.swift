@@ -103,6 +103,29 @@ class MainViewModel {
     /// Return to aspect-fit.
     func resetZoom() { isZoomed = false }
 
+    // MARK: - Command availability (toolbar and menus)
+
+    /// False while something covers the window: they are outside it, so they must be turned off here.
+    var acceptsCommands: Bool {
+        !images.isEmpty && !isExporting && !showExportSummary && !showComparisonHelp
+            && !showAutoTuneConfirmation && !showError
+    }
+    var canEditCurrentImage: Bool { acceptsCommands && isCurrentImageValid }
+    var canChangeView: Bool { canEditCurrentImage }
+    var canToggleLegend: Bool {
+        showLegendWindow || (canEditCurrentImage && detailedClippingStats != nil)
+    }
+    var exportAllTitle: String {
+        images.count > 1 ? "Export All \(images.count) Images…" : "Export All Images…"
+    }
+
+    /// Back to the default tone-mapping parameters for the selected image.
+    func resetSelectedImageToDefaults() {
+        guard let image = selectedImage else { return }
+        image.settings.resetDefaults(measuredHeadroom: max(1.0, measuredHeadroom))
+        debouncedRefreshPreview()
+    }
+
     /// Toggles the "ready for export" flag on the selected image (M key).
     func toggleMarkForSelected() { selectedImage?.isMarked.toggle() }
 
@@ -118,12 +141,32 @@ class MainViewModel {
         Task { await generatePreview(for: image, refreshHistograms: true) }
     }
 
-    /// Assigns a view to the left or right side (drag & drop) and regenerates just that side.
+    /// Shows one view (toolbar, ⌘1–5), leaving Compare if it is on.
+    func showSingleView(_ mode: PreviewMode) {
+        guard isComparison || mode != previewMode else { return }
+        previewMode = mode
+        if isComparison { setComparison(false) } else { handlePreviewModeChange() }
+    }
+
+    /// Compare on / off from the toolbar or the menu; explains itself the first times.
+    func toggleComparison(_ on: Bool) {
+        guard on != isComparison else { return }
+        setComparison(on)
+        if on && !UserDefaults.standard.bool(forKey: Self.hideComparisonHelpKey) { showComparisonHelp = true }
+    }
+
+    static let hideComparisonHelpKey = "hideComparisonHelp"
+    var showComparisonHelp = false
+
+    /// Assigns a view to the left or right side (menus on the image) and regenerates just that side.
     func assignComparison(_ mode: PreviewMode, toLeft: Bool) {
         if toLeft { comparisonLeftMode = mode } else { comparisonRightMode = mode }
         guard let image = self.selectedImage else { return }
         Task {
             let img = await renderedCIImage(for: image, mode: mode)
+            // Dropped if the photo or this side's view changed meanwhile.
+            guard self.selectedImage?.id == image.id,
+                  mode == (toLeft ? self.comparisonLeftMode : self.comparisonRightMode) else { return }
             if toLeft { self.currentLeftCIImage = img } else { self.currentRightCIImage = img }
             await self.refreshReconstructionErrorStats(for: image)
         }
@@ -150,15 +193,21 @@ class MainViewModel {
     }
 
     /// Regenerates both comparison sides for the current settings.
-    private func refreshComparison(for image: HDRImage) async {
-        self.currentLeftCIImage = await renderedCIImage(for: image, mode: comparisonLeftMode)
-        self.currentRightCIImage = await renderedCIImage(for: image, mode: comparisonRightMode)
+    private func refreshComparison(for image: HDRImage, token: Int) async {
+        let left = await renderedCIImage(for: image, mode: comparisonLeftMode)
+        guard token == previewToken else { return }
+        self.currentLeftCIImage = left
+        let right = await renderedCIImage(for: image, mode: comparisonRightMode)
+        guard token == previewToken else { return }
+        self.currentRightCIImage = right
     }
 
     /// Fetches the SDR-output clipping stats (independent of the shown view) and publishes them.
-    private func refreshClippingStats(for image: HDRImage) async {
+    private func refreshClippingStats(for image: HDRImage, token: Int) async {
         let params = processor.previewParams(url: image.url, settings: image.settings)
-        if let s = try? await processor.sdrClippingStats(for: params), s.total > 0 {
+        let result = try? await processor.sdrClippingStats(for: params)
+        guard token == previewToken else { return }
+        if let s = result, s.total > 0 {
             self.clippingStats = ClippingStats(clipped: s.clipped, total: s.total)
             self.detailedClippingStats = s.detailed
         } else {
@@ -522,6 +571,9 @@ class MainViewModel {
         await generatePreview(for: image, refreshHistograms: false)
         Prof.toc("selectImage.generatePreview [\(file)]", tPrev)
 
+        // Another photo was selected meanwhile: the rest is up to that selection.
+        guard self.selectedImage?.id == image.id else { return }
+
         // Hide the "new image" spinner after the preview is ready; histograms run afterwards.
         self.isLoadingNewImage = false
 
@@ -562,13 +614,17 @@ class MainViewModel {
         }
     }
 
+    /// Position of the selected image in `images`.
+    var selectedIndex: Int? { images.firstIndex { $0.id == selectedImage?.id } }
+
+    func canAdvanceSelection(by offset: Int) -> Bool {
+        selectedIndex.map { images.indices.contains($0 + offset) } ?? false
+    }
+
     /// Moves the selection by `offset` positions in `images`, stopping at the edges (no wrap).
     func advanceSelection(by offset: Int) {
-        guard let current = selectedImage,
-              let idx = images.firstIndex(where: { $0.id == current.id }) else { return }
-        let target = idx + offset
-        guard images.indices.contains(target) else { return }   // stop at the edges
-        userSelect(images[target])
+        guard canAdvanceSelection(by: offset), let idx = selectedIndex else { return }
+        userSelect(images[idx + offset])
     }
 
     // MARK: - Cache status (thumbnail "bolt" badge)
@@ -665,6 +721,10 @@ class MainViewModel {
     // Preview error (does not prevent showing the rest of the UI).
     var previewError: String?
     
+    /// Counts the preview requests: a render that ends after a newer request (another photo or view
+    /// chosen meanwhile) must not be shown.
+    private var previewToken = 0
+
     /// Generates a preview for the selected image using the current settings.
     /// - Parameter refreshHistograms: If true, regenerates histograms after the preview finishes.
     @MainActor
@@ -679,12 +739,20 @@ class MainViewModel {
             return
         }
 
+        previewToken += 1
+        let token = previewToken
+
         // Comparison ("double view") path: regenerate both sides + SDR stats; skip the single render.
         if isComparison {
             self.isLoadingPreview = true
             self.previewError = nil
-            await refreshComparison(for: image)
-            await refreshClippingStats(for: image)
+            await refreshComparison(for: image, token: token)
+            if token == previewToken { await refreshClippingStats(for: image, token: token) }
+            guard token == previewToken else {
+                // The newer request may not refresh the histograms this one was asked for.
+                if refreshHistograms { await generateHistograms() }
+                return
+            }
             self.isLoadingPreview = false
             await refreshReconstructionErrorStats(for: image)
             if refreshHistograms { await generateHistograms() }
@@ -707,16 +775,21 @@ class MainViewModel {
             // print("   → Generating preview from processor...")
             let preview = try await processor.generatePreview(for: image, mode: mode) { [weak self] clipped, total, detailedStats in
                 Task { @MainActor in
+                    guard let self, token == self.previewToken else { return }
                     if total > 0 {
-                        self?.clippingStats = ClippingStats(clipped: clipped, total: total)
-                        self?.detailedClippingStats = detailedStats
+                        self.clippingStats = ClippingStats(clipped: clipped, total: total)
+                        self.detailedClippingStats = detailedStats
                     } else {
-                        self?.clippingStats = nil
-                        self?.detailedClippingStats = nil
+                        self.clippingStats = nil
+                        self.detailedClippingStats = nil
                     }
                 }
             }
 
+            guard token == previewToken else {
+                if refreshHistograms { await generateHistograms() }
+                return
+            }
             self.currentPreview = preview
             // The CIImage shown by the Metal display path (now used for all views: it activates EDR
             // for HDR content and enables pixel-peeping zoom uniformly).
@@ -729,7 +802,8 @@ class MainViewModel {
             // views, compute them here (cache-shared with the SDR render).
             if mode != .sdrTonemapped {
                 let params = processor.previewParams(url: image.url, settings: image.settings)
-                if let s = try? await processor.sdrClippingStats(for: params), s.total > 0 {
+                if let s = try? await processor.sdrClippingStats(for: params), s.total > 0,
+                   token == previewToken {
                     self.clippingStats = ClippingStats(clipped: s.clipped, total: s.total)
                     self.detailedClippingStats = s.detailed
                 }
@@ -740,6 +814,10 @@ class MainViewModel {
             //            }
             
         } catch {
+            guard token == previewToken else {
+                if refreshHistograms { await generateHistograms() }
+                return
+            }
             self.isLoadingPreview = false
             self.previewError = error.localizedDescription
             self.currentPreview = nil
@@ -792,14 +870,16 @@ class MainViewModel {
         }
         
         let mode = self.previewMode
+        let token = previewToken   // not a new request: the running one, if any, stays valid
 
         Task {
             do {
-                let preview = try await processor.generatePreview(for: image, mode: mode) { [weak self] clipped, total, detailedStats in  // ✅ Added detailedStats
+                let preview = try await processor.generatePreview(for: image, mode: mode) { [weak self] clipped, total, detailedStats in
                     Task { @MainActor in
+                        guard token == self?.previewToken else { return }
                         if total > 0 {
                             self?.clippingStats = ClippingStats(clipped: clipped, total: total)
-                            self?.detailedClippingStats = detailedStats  // ✅ Store detailed stats
+                            self?.detailedClippingStats = detailedStats
                         } else {
                             self?.clippingStats = nil
                             self?.detailedClippingStats = nil
@@ -807,6 +887,7 @@ class MainViewModel {
                     }
                 }
 
+                guard token == self.previewToken else { return }
                 self.currentPreview = preview
                 self.currentPreviewCIImage = processor.displayPreviewCIImage(for: image, mode: mode)
             } catch {
@@ -822,15 +903,18 @@ class MainViewModel {
     func refreshAfterGainMapSettingChange() {
         guard let image = self.selectedImage else { return }
         Task {
+            self.previewToken += 1
+            let token = self.previewToken
             self.isLoadingPreview = true
-            defer { self.isLoadingPreview = false }
+            defer { if token == self.previewToken { self.isLoadingPreview = false } }
 
             if self.isComparison {
-                await self.refreshComparison(for: image)
+                await self.refreshComparison(for: image, token: token)
             } else {
                 let mode = self.previewMode
                 if let preview = try? await processor.generatePreview(for: image, mode: mode, reportClipping: { [weak self] clipped, total, detailedStats in
                     Task { @MainActor in
+                        guard token == self?.previewToken else { return }
                         if total > 0 {
                             self?.clippingStats = ClippingStats(clipped: clipped, total: total)
                             self?.detailedClippingStats = detailedStats
@@ -839,7 +923,7 @@ class MainViewModel {
                             self?.detailedClippingStats = nil
                         }
                     }
-                }) {
+                }), token == self.previewToken {
                     self.currentPreview = preview
                     self.currentPreviewCIImage = processor.displayPreviewCIImage(for: image, mode: mode)
                 }

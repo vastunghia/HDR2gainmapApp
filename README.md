@@ -88,8 +88,8 @@ export an HDR PNG/TIFF → Controluce → a gain-map HEIC you can drop straight 
   SDR**, **Gain Map**, **SDR + Gain Map (Final Output)** and **Reconstruction Error** — to inspect the
   HDR source, your SDR base, the gain map itself, the *actual reconstructed export*, and where that
   export departs from the original, before you write a single file.
-- **True HDR (EDR) preview** on HDR-capable displays, with a live **Display Headroom (current /
-  potential)** readout in stops, so you can judge highlights as they will really appear.
+- **True HDR (EDR) preview** on HDR-capable displays, with a live **Display Headroom** readout in
+  stops, so you can judge highlights as they will really appear.
 - **Image comparison slider**: place any two of the views side by side with a draggable divider
   (e.g. *HDR Input* vs *Final Output*) to spot differences directly.
 - **Pixel-peeping zoom** (100 % / 200 % / 400 %, configurable) with click-to-zoom and drag-to-pan,
@@ -145,6 +145,8 @@ export an HDR PNG/TIFF → Controluce → a gain-map HEIC you can drop straight 
   the profile but missing from the folder are reported when opening it).
 - **Open Folder and Open Recent**: open another folder at any time from the **File menu** (⌘O), pick one
   of the last ten from **Open Recent**, or drop a folder on the window.
+- **Everything from the keyboard**: the views (⌘1–5), Compare (⇧⌘C), zoom (⌘+ / ⌘0), export (⌘E / ⇧⌘E),
+  Auto (⌘U) and the rest are in the **View**, **Image** and **File** menus with their shortcuts.
 - **Fast thumbnail navigation**: browse images from the bottom thumbnail bar, or move to the
   previous/next image with the **←/→ arrow keys** (the selected thumbnail scrolls into view). While a
   slider has the keyboard focus, the arrow keys adjust it instead.
@@ -324,23 +326,23 @@ the conversion in real time — not just the SDR base.
 
 ### Five live views
 
-A row of view buttons at the top of the preview column switches the main preview between five views,
+The view buttons in the toolbar (or **View** menu, ⌘1–5) switch the main preview between five views,
 all of which update live (debounced) as you move the tone-mapping sliders:
 
-![Controluce Screenshot - Preview mode switch and the available previews](screenshots/screenshot_preview_modes.png)
+![Controluce Screenshot - The toolbar with the five views, Compare and Export](screenshots/screenshot_preview_modes.png)
 
 - **HDR Input** — the original HDR source, rendered in true HDR on capable displays (see EDR below).
-- **Tonemapped SDR** — the SDR base image, with the multi-color clipped-pixel overlay (opacity
+- **SDR** (Tonemapped SDR) — the SDR base image, with the multi-color clipped-pixel overlay (opacity
   adjustable, including fully hidden).
 - **Gain Map** — the standalone gain map, so you can see exactly where (and how strongly) HDR detail
   is being encoded.
-- **SDR + Gain Map (Final Output)** — the HDR rendition *reconstructed from the SDR base and the gain
+- **Final Output** (SDR + Gain Map) — the HDR rendition *reconstructed from the SDR base and the gain
   map*, i.e. what the exported HEIC will actually look like on an HDR display. This is rebuilt in
   memory from the same encoder used for export, so it faithfully previews the final result (encoded
   at maximum quality, so it does not show the compression of a lower HEIC Quality setting).
-- **Reconstruction Error** — a heatmap of the difference between the HDR Input and the Final Output,
+- **Error** (Reconstruction Error) — a heatmap of the difference between the HDR Input and the Final Output,
   drawn over a dimmed grayscale of the image, so you can see where the exported file departs from the
-  original and by how much. Two measures, picked next to the view buttons:
+  original and by how much. Two measures, picked in the row under the image:
   - **Worst Channel** — the largest error among R, G and B, in stops (yellow → red): it shows color
     shifts as well as brightness errors.
   - **Luminance** — the brightness error alone, with its sign: blue where the exported file is
@@ -355,29 +357,38 @@ all of which update live (debounced) as you move the tone-mapping sliders:
 
 On HDR-capable displays, the HDR views are rendered through a dedicated Metal surface so the system's
 **Extended Dynamic Range** is actually engaged — highlights are shown with real headroom rather than
-tone-mapped down. A live **Display Headroom (current / potential)** readout (in stops) sits under the
-view selector, so you can tell at a glance how much HDR range your display is currently providing.
+tone-mapped down. With one of these views on screen, the row under the image ends with a live **Display
+Headroom** readout (in stops), so you can tell at a glance how much HDR range your display is currently
+providing; a warning icon means it is providing none. Hold the pointer on it to see the most the display
+can give.
 
-![Controluce Screenshot - Display Headroom (current / potential) readout](screenshots/screenshot_EDR_readout.png)
+![Controluce Screenshot - Display Headroom readout](screenshots/screenshot_EDR_readout.png)
 
 ### Comparison slider
 
-Toggle the **Single / Compare** switch to put two views side by side, split by a draggable divider.
-Drag any of the view chips onto the left or right half to assign it, or pick a view from the menu at the
-top corner of that half (the prefilled pairing is
+Press the **Compare** button in the toolbar (⇧⌘C) to put two views side by side, split by a draggable
+divider. Pick what each half shows from the menu at its top corner (the prefilled pairing is
 *HDR Input* vs *Final Output*), then drag the divider to wipe between them — the quickest way to
 confirm the final output matches your intent. The divider is constrained to the image (it never
-strays into the letterbox), and switching between Single and Compare keeps your current zoom.
+strays into the letterbox). To leave Compare, press the button again or click a view in the toolbar; your
+current zoom is kept.
 
 Each image remembers its own preview state: revisit one and it returns to exactly how you left it
-(Single or Compare, which view(s), zoom level and position), while an image you have never opened
-starts fresh in Single view on the tonemapped SDR base with the clipped-pixel overlay at 80% opacity.
+(one view or Compare, which view(s), zoom level and position), while an image you have never opened
+starts fresh on the tonemapped SDR base with the clipped-pixel overlay at 80% opacity.
 
 ### Pixel-peeping zoom
 
 In any view, click the image to zoom toward the clicked point and click again to fit; while zoomed,
-drag to pan. The zoom factor (100 % / 200 % / 400 %, where 100 % is exact 1:1 pixels) is set in
+drag to pan. **View ▸ Zoom In** (⌘+) and **Zoom to Fit** (⌘0) do the same from the keyboard. The zoom factor (100 % / 200 % / 400 %, where 100 % is exact 1:1 pixels) is set in
 Settings.
+
+## Exporting
+
+The **Export** button in the toolbar (⌘E) exports the current image. The arrow next to it opens the rest:
+**Export All Images** (⇧⌘E) writes every image of the folder to the output folder you choose, and **Export
+Settings** opens the options below. The optional filename suffix is in the **Export** section at the bottom
+of the side panel.
 
 ## Saving & Reusing Tone-Mapping Parameters
 
@@ -413,8 +424,7 @@ profile**, a small human-readable JSON file, and open it again later:
 > on another Mac or before a system update. In that case, check the preview before exporting.
 
 Both actions are available from the **File menu** (Save Tone-Mapping Parameters ⌘S / Open
-Tone-Mapping Parameters), from the **Control Panel** (below the tone-mapping controls), and — for
-opening — directly from the **start screen**, so you can reopen a folder straight from a saved profile.
+Tone-Mapping Parameters) and — for opening — directly from the **start screen**, so you can reopen a folder straight from a saved profile.
 
 ## The Settings window
 
