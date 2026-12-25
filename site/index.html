@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controluce, an HDR gain mapper for macOS</title>
+<meta name="description" content="Turns HDR photos into HEIC files with a gain map: HDR on capable displays, and an SDR version you control everywhere else. Free and open source, for macOS 15 and later.">
+<meta property="og:title" content="Controluce, an HDR gain mapper for macOS">
+<meta property="og:description" content="Turns HDR photos into HEIC files with a gain map: HDR on capable displays, and an SDR version you control everywhere else.">
+<meta property="og:image" content="https://vastunghia.github.io/controluce/media/icon.png">
+<link rel="icon" href="media/icon.png">
+<link rel="apple-touch-icon" href="media/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="page">
+
+<header class="hero">
+  <img src="media/icon.png" width="144" height="144" alt="">
+  <h1>Controluce</h1>
+  <p class="subtitle">An HDR gain mapper</p>
+  <p class="line">Turns HDR photos into HEIC files that show HDR on capable displays and an SDR version you control everywhere else.</p>
+  <div class="actions">
+    <a class="button primary" href="https://github.com/vastunghia/controluce/releases/latest">Download for macOS</a>
+    <a class="button" href="https://github.com/vastunghia/controluce">★ Star on GitHub</a>
+  </div>
+  <p class="facts">Free and open source · macOS 15 or later · Apple silicon and Intel</p>
+</header>
+
+<figure>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="media/app-dark.webp">
+    <img class="shot" src="media/app-light.webp" width="1800" height="1622" alt="Controluce comparing the HDR input with the tone-mapped SDR image, next to the clipping statistics.">
+  </picture>
+  <figcaption>Comparing the HDR input with the SDR image. The colored areas are the highlights that clip in SDR.</figcaption>
+</figure>
+
+<section class="column">
+  <h2>Two photos in one file</h2>
+  <p>Photo editors such as Lightroom can export HDR images, but a plain HDR file leaves the SDR version to whatever software opens it. A file with a <em>gain map</em> carries both: an SDR image, plus the data needed to rebuild the HDR one from it. Each display gets the version it can show.</p>
+  <p>Controluce reads HDR PNG and TIFF files and writes HEIC files with an ISO 21496-1 gain map. You decide how the HDR image is tone-mapped to SDR, and you see the result before exporting. The files keep their gain map when synced through iCloud Photos.</p>
+</section>
+
+<section class="column">
+  <h2>What it does</h2>
+  <div class="features">
+    <div>
+      <h3>Control over the SDR image</h3>
+      <p>Three ways to set how much of the highlights to keep, and an Auto button that finds the brightest result within a clipping limit you choose.</p>
+    </div>
+    <div>
+      <h3>Five views to compare</h3>
+      <p>HDR input, SDR, gain map, final output, and a map of the reconstruction error. A sliding divider compares any two.</p>
+    </div>
+    <div>
+      <h3>HDR preview</h3>
+      <p>On HDR displays, with a readout of the headroom the display is giving.</p>
+    </div>
+    <div>
+      <h3>Clipping tools</h3>
+      <p>HDR and SDR histograms, an overlay that shows which channels clip, and pixel counts.</p>
+    </div>
+    <div>
+      <h3>Batch export</h3>
+      <p>A whole folder or only the images you marked, with RGB or monochrome gain maps.</p>
+    </div>
+    <div>
+      <h3>On your Mac</h3>
+      <p>Your photos are never uploaded. The only connection is to GitHub, to check for updates, and you can turn that off.</p>
+    </div>
+  </div>
+  <p class="small" style="margin-top: 28px">The <a href="https://github.com/vastunghia/controluce/blob/main/docs/GUIDE.md">user guide</a> explains every control, and is also in the app's Help menu. There is a command-line tool too, described in the <a href="https://github.com/vastunghia/controluce/blob/main/docs/TECHNICAL.md">technical notes</a>.</p>
+</section>
+
+<section class="column" id="install">
+  <h2>Installing it</h2>
+  <ol class="steps">
+    <li>Download the zip from the <a href="https://github.com/vastunghia/controluce/releases/latest">latest release</a>, open it, and move <b>Controluce</b> to your <b>Applications</b> folder.</li>
+    <li>Open Controluce. macOS says <em>“Controluce” Not Opened</em>: click <b>Done</b>, not <b>Move to Trash</b>.</li>
+    <li>Open <b>System Settings › Privacy &amp; Security</b> and scroll down to <em>Security</em>. Next to <em>“Controluce” was blocked to protect your Mac</em>, click <b>Open Anyway</b>.</li>
+    <li>Click <b>Open Anyway</b> again in the window that appears, and confirm with an administrator's password or Touch ID.</li>
+  </ol>
+  <div class="note">
+    <p><b>Why macOS blocks it.</b> Controluce is signed, but not notarized: Apple has not scanned it for malware, because that takes a paid developer membership. macOS therefore asks you whether you trust it, once for each version you download.</p>
+    <p>All the code is on GitHub. If you would rather not trust a downloaded app, <a href="https://github.com/vastunghia/controluce/blob/main/docs/TECHNICAL.md#building-from-source">build it yourself</a>.</p>
+  </div>
+</section>
+
+<section class="column">
+  <div class="support">
+    <img src="media/icon.png" width="88" height="88" alt="">
+    <div>
+      <h2>Help Controluce get notarized</h2>
+      <p>If you'd like to chip in a few dollars, they will go towards the Apple Developer Program (€99 a year), so that future releases can be notarized and open without the <b>Open Anyway</b> step.</p>
+      <a class="button" href="https://ko-fi.com/vastunghia">♥ Support Controluce on Ko-fi</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>Controluce is free software under the MIT license. It is an independent project, not affiliated with or endorsed by Apple or Adobe.</span>
+  <nav>
+    <a href="https://github.com/vastunghia/controluce">GitHub</a>
+    <a href="https://github.com/vastunghia/controluce/issues">Issues</a>
+    <a href="https://ko-fi.com/vastunghia">Support</a>
+  </nav>
+</footer>
+
+</main>
+</body>
+</html>

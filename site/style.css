@@ -1,0 +1,91 @@
+/* Controluce's site: one reading column, the app's window as the opening picture, the colors of the icon (a dusk
+   gradient) on the download button and the request for donations. Same skeleton as Mosaic's site.
+   System fonts only, so a visit fetches nothing from anyone but GitHub. */
+:root {
+  --bg: #fbf8f5;
+  --surface: #ffffff;
+  --fg: #1c1826;
+  --muted: #5e586b;
+  --line: #e5ddd8;
+  --accent: #a83a4e;
+  --dusk: linear-gradient(100deg, #1b2250 0%, #6b3560 45%, #b04558 100%);
+  --note-bg: #fff3e0;
+  --note-line: #e8b56a;
+  --body: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #110f1a; --surface: #1b1826; --fg: #ece8f2; --muted: #a69fb3; --line: #2f2a3d;
+    --accent: #f39a86; --note-bg: #2a2115; --note-line: #8a672c; color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 var(--body); }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+img { max-width: 100%; height: auto; display: block; }
+
+.page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 40px max(20px, env(safe-area-inset-right, 0px)) 56px max(20px, env(safe-area-inset-left, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 64px;
+}
+.column { max-width: 680px; margin: 0 auto; width: 100%; min-width: 0; }
+
+h1, h2, h3 { font-weight: 650; line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.5rem, 7vw, 3.4rem); letter-spacing: -0.02em; }
+h2 { font-size: 1.7rem; margin-bottom: 16px; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; margin-bottom: 6px; }
+p { margin: 0 0 14px; }
+
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
+.hero .subtitle { font-size: 1.25rem; color: var(--muted); margin: -8px 0 0; }
+.hero .line { font-size: clamp(1.1rem, 2.4vw, 1.25rem); max-width: 34em; margin: 0; text-wrap: balance; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 6px; }
+.button {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 22px; border-radius: 999px;
+  font: 600 16px var(--body); text-decoration: none;
+  border: 1px solid var(--line); color: var(--fg); background: var(--surface);
+}
+.button.primary { background: var(--dusk); color: #ffffff; border-color: transparent; }
+.facts { font-size: 14px; color: var(--muted); margin: 0; }
+
+figure { margin: 0; }
+figcaption { font-size: 14px; color: var(--muted); text-align: center; margin: 12px auto 0; max-width: 50em; }
+.shot { width: 100%; }
+
+.features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px 40px; }
+.features p { color: var(--muted); margin: 0; font-size: 16px; }
+
+ol.steps { padding-left: 1.3em; margin: 0 0 20px; display: flex; flex-direction: column; gap: 10px; }
+.note { background: var(--note-bg); border: 1px solid var(--note-line); border-radius: 12px; padding: 16px 20px; }
+.note p:last-child { margin-bottom: 0; }
+.small { font-size: 15px; color: var(--muted); }
+code { font: 0.88em var(--mono); overflow-wrap: anywhere; }
+
+.support {
+  display: flex; gap: 24px; align-items: flex-start;
+  padding: 28px; border-radius: 14px; color: #ffffff; background: var(--dusk);
+}
+.support img { width: 88px; height: 88px; flex: none; }
+.support h2 { margin-bottom: 10px; }
+.support p { margin-bottom: 18px; }
+.support .button { background: #ffffff; color: #1b2250; border-color: transparent; }
+.support a:focus-visible { outline-color: #ffffff; }
+@media (max-width: 560px) {
+  .support { flex-direction: column; align-items: center; text-align: center; padding: 24px 20px; }
+}
+
+footer {
+  border-top: 1px solid var(--line); padding-top: 24px; font-size: 14px; color: var(--muted);
+  display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between;
+}
+footer nav { display: flex; flex-wrap: wrap; gap: 8px 18px; }
