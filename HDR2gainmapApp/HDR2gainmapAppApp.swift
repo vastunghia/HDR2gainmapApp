@@ -39,7 +39,7 @@ struct HDR2gainmapApp: App {
 
 /// Single source of truth for the project's public links.
 enum GitHubRepo {
-    static let url = URL(string: "https://github.com/vastunghia/HDR2gainmapApp")!
+    static let url = URL(string: "https://github.com/vastunghia/controluce")!
 }
 
 // MARK: - Focused value plumbing for menu commands
@@ -127,7 +127,7 @@ struct AppInfoCommands: Commands {
     /// Credits shown in the standard About panel, carrying a tappable link to the repo.
     private static var creditsAttributedString: NSAttributedString {
         let result = NSMutableAttributedString(
-            string: "HDR Gain Mapper\nTurns HDR photos into gain-map HEICs.\n\n",
+            string: "An HDR gain mapper\nTurns HDR photos into gain-map HEICs.\n\n",
             attributes: [
                 .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
                 .foregroundColor: NSColor.secondaryLabelColor

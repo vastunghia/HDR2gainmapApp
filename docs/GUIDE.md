@@ -277,6 +277,6 @@ Open **Controluce > Settings…** (⌘,). Each pane has its own **Restore Defaul
 
 <!-- help: index -->
 
-The [technical notes](https://github.com/vastunghia/HDR2gainmapApp/blob/main/docs/TECHNICAL.md) describe the
+The [technical notes](https://github.com/vastunghia/controluce/blob/main/docs/TECHNICAL.md) describe the
 conversion, the output format and the command-line tool. To report a problem or ask a question, open an
-[issue on GitHub](https://github.com/vastunghia/HDR2gainmapApp/issues).
+[issue on GitHub](https://github.com/vastunghia/controluce/issues).

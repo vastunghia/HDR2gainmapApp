@@ -56,7 +56,7 @@ struct FolderSelectionView: View {
                 Text("Controluce")
                     .font(.largeTitle)
                     .fontWeight(.bold)
-                Text("HDR Gain Mapper")
+                Text("An HDR gain mapper")
                     .font(.title3)
                     .foregroundStyle(Color.detailText)
             }

@@ -127,8 +127,8 @@ You need:
   `xcodebuild -downloadComponent MetalToolchain`.
 
 ```bash
-git clone https://github.com/vastunghia/HDR2gainmapApp.git
-cd HDR2gainmapApp
+git clone https://github.com/vastunghia/controluce.git
+cd controluce
 open HDR2gainmapApp.xcodeproj
 ```
 

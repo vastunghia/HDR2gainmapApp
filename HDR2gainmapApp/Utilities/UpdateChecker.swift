@@ -15,7 +15,7 @@ enum UpdateChecker {
 
     /// GitHub repo, used both for the API request and the user-facing release page.
     private static let owner = "vastunghia"
-    private static let repo = "HDR2gainmapApp"
+    private static let repo = "controluce"
 
     private static var latestReleaseAPI: URL {
         URL(string: "https://api.github.com/repos/\(owner)/\(repo)/releases/latest")!

@@ -4,23 +4,26 @@
 
 <h1 align="center">Controluce</h1>
 
-<p align="center"><b>HDR Gain Mapper</b></p>
+<p align="center"><b>An HDR gain mapper</b></p>
 
 <p align="center">
   Turn HDR photos into HEIC files that show HDR on capable displays and an SDR version you control everywhere else.
 </p>
 
 <p align="center">
-  <a href="https://github.com/vastunghia/HDR2gainmapApp/releases/latest"><img src="https://img.shields.io/github/v/release/vastunghia/HDR2gainmapApp?label=latest%20release&sort=semver" alt="Latest release"></a>
-  <a href="https://github.com/vastunghia/HDR2gainmapApp/releases"><img src="https://img.shields.io/github/downloads/vastunghia/HDR2gainmapApp/total?label=downloads" alt="Downloads"></a>
+  <a href="https://github.com/vastunghia/controluce/releases/latest"><img src="https://img.shields.io/github/v/release/vastunghia/controluce?label=latest%20release&sort=semver" alt="Latest release"></a>
+  <a href="https://github.com/vastunghia/controluce/releases"><img src="https://img.shields.io/github/downloads/vastunghia/controluce/total?label=downloads" alt="Downloads"></a>
   <img src="https://img.shields.io/badge/platform-macOS%2015%2B-blue" alt="Platform macOS 15+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT"></a>
+  <a href="https://ko-fi.com/vastunghia"><img src="https://img.shields.io/badge/Ko--fi-support%20Controluce-FF5E5B?logo=kofi&logoColor=white" alt="Support Controluce on Ko-fi"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/vastunghia/HDR2gainmapApp/releases/latest"><b>Download the latest release</b></a>
+  <a href="https://github.com/vastunghia/controluce/releases/latest"><b>Download the latest release</b></a>
   · <a href="docs/GUIDE.md">User guide</a>
   · <a href="docs/TECHNICAL.md">Technical notes</a>
+  · <a href="https://vastunghia.github.io/controluce/">Website</a>
+  · <a href="https://ko-fi.com/vastunghia">Support</a>
 </p>
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="screenshots/dark/screenshot.png"><img alt="Controluce comparing the HDR input with the tone-mapped SDR image, next to the clipping statistics" src="screenshots/light/screenshot.png"></picture>
@@ -55,20 +58,27 @@ the HEIC to your photo library.
 
 You need macOS 15 (Sequoia) or later, on Apple Silicon or Intel.
 
-1. Download the zip from the [latest release](https://github.com/vastunghia/HDR2gainmapApp/releases/latest),
-   open it, and move Controluce to your Applications folder.
-2. Open the app. The release is signed but not notarized by Apple, so macOS blocks it the first time.
-3. Go to **System Settings > Privacy & Security**, scroll to *Security*, and click **Open Anyway** next to
-   the message about Controluce.
+1. Download the zip from the [latest release](https://github.com/vastunghia/controluce/releases/latest),
+   open it, and move **Controluce** to your **Applications** folder.
+2. Open Controluce. macOS says *"Controluce" Not Opened*: click **Done**, not **Move to Trash**.
+3. Open **System Settings > Privacy & Security** and scroll down to *Security*. Next to *"Controluce" was
+   blocked to protect your Mac*, click **Open Anyway**.
+4. Click **Open Anyway** again in the window that appears, and confirm with an administrator's password or
+   Touch ID.
 
-You can also remove the block from Terminal:
+You do this once for each version you download. If **Open Anyway** is not there, try to open the app again:
+the button goes away about an hour after the last attempt.
+
+**Why macOS blocks it.** Controluce is signed, but not notarized: Apple has not scanned it for malware, because
+that takes a paid developer membership. macOS therefore asks you whether you trust it. All the code is in this
+repository, and if you would rather not trust a downloaded app you can
+[build it yourself](docs/TECHNICAL.md#building-from-source).
+
+If you are at home in Terminal, this command replaces steps 2 to 4:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Controluce.app
 ```
-
-If you prefer to build the app yourself, see
-[Building from source](docs/TECHNICAL.md#building-from-source).
 
 ## Quick start
 
@@ -88,19 +98,26 @@ The [user guide](docs/GUIDE.md) explains every control. It is also in the app, u
 - **Photos, Preview and Quick Look on macOS, Photos and Files on iOS and iPadOS**: HDR on HDR displays,
   SDR on the others.
 - **iCloud Photos**: the gain map survives the sync.
-- **Safari**: opens HEIC files. HDR images on web pages need Safari 26 or later.
-- **Chrome and Firefox**: do not open HEIC files. For the web, convert to JPEG or AVIF.
+- **Safari**: opens HEIC files. HDR images on web pages need Safari 26 on macOS 26, iOS 26 or later.
+- **Chrome and Firefox**: do not open HEIC files. For the web, convert to JPEG or AVIF, and check the result:
+  Chrome does not read the gain map of the JPEGs that macOS itself writes.
 - **Other software**: HDR needs support for both HEIC and ISO 21496-1 gain maps, as in Adobe's
   [Gain Map Demo App](https://www.adobe.com/go/gainmap_demoapp_mac).
 
 To check an exported file yourself, see *Checking an exported file* in the
 [user guide](docs/GUIDE.md#checking-an-exported-file).
 
-## Contributing and support
+## Contributing
 
 Report problems and suggest features in the
-[issues](https://github.com/vastunghia/HDR2gainmapApp/issues). Pull requests are welcome;
+[issues](https://github.com/vastunghia/controluce/issues). Pull requests are welcome;
 [docs/TECHNICAL.md](docs/TECHNICAL.md) describes how the code works and how to build it.
+
+## Supporting Controluce
+
+If you like Controluce, please give it a star on GitHub: it helps other people find it. And if you'd like to
+chip in a few dollars on [Ko-fi](https://ko-fi.com/vastunghia), they will go towards the Apple Developer
+Program (€99 a year), so that future releases can be notarized and open without the **Open Anyway** step.
 
 ## Acknowledgments
 
