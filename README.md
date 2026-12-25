@@ -1,5 +1,5 @@
 <p align="center">
-  <img width="160" height="160" src="HDR2gainmapApp/Assets.xcassets/AppIcon.appiconset/AppIcon_512.png" alt="Controluce icon">
+  <img width="160" height="160" src="docs/icon.png" alt="Controluce icon">
 </p>
 
 <h1 align="center">Controluce</h1>
