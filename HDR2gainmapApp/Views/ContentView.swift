@@ -50,19 +50,7 @@ struct FolderSelectionView: View {
     var body: some View {
         VStack(spacing: 30) {
 
-            // App icon — use asset from bundle;
-            // fallback to symbol SF in case asset is not found
-            if let nsImage = NSImage(named: "AppIcon") {
-                Image(nsImage: nsImage)
-                    .resizable()
-                    .interpolation(.high)
-                    .antialiased(true)
-                    .frame(width: 256, height: 256)
-            } else {
-                Image(systemName: "photo.stack")
-                    .font(.system(size: 80))
-                    .foregroundStyle(Color.detailText)
-            }
+            HDRIconView(size: 256)
 
             VStack(spacing: 4) {
                 Text("Controluce")

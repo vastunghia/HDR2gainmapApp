@@ -76,6 +76,7 @@
 				build_help_book.py,
 				fix_gainmap.swift,
 				inspect_metadata.swift,
+				make_hdr_icon.swift,
 				make_screenshots.swift,
 				verify_apple_match.swift,
 				verify_export.swift,
