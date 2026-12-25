@@ -8,8 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		4931E2022EBB3C8B00A525D8 /* QuickLookThumbnailing.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4931E2012EBB3C8B00A525D8 /* QuickLookThumbnailing.framework */; };
-		49FACADE0000000000000011 /* GUIDE.md in Resources */ = {isa = PBXBuildFile; fileRef = 49FACADE0000000000000001 /* GUIDE.md */; };
-		49FACADE0000000000000012 /* screenshots in Resources */ = {isa = PBXBuildFile; fileRef = 49FACADE0000000000000002 /* screenshots */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -75,6 +73,7 @@
 		49EE588B2F2367C1009E65E0 /* Exceptions for "Scripts" folder in "HDR2gainmapApp" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				build_help_book.py,
 				fix_gainmap.swift,
 				inspect_metadata.swift,
 				make_screenshots.swift,
@@ -206,6 +205,7 @@
 				49A019CB2EA821E700A03362 /* Sources */,
 				49A019CC2EA821E700A03362 /* Frameworks */,
 				49A019CD2EA821E700A03362 /* Resources */,
+				49FACADE0000000000000021 /* Build Help Book */,
 			);
 			buildRules = (
 			);
@@ -343,8 +343,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				49FACADE0000000000000011 /* GUIDE.md in Resources */,
-				49FACADE0000000000000012 /* screenshots in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -363,6 +361,30 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		49FACADE0000000000000021 /* Build Help Book */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"$(SRCROOT)/docs/help/screenshots.xcfilelist",
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/build_help_book.py",
+				"$(SRCROOT)/docs/GUIDE.md",
+				"$(SRCROOT)/docs/help/help.css",
+			);
+			name = "Build Help Book";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Controluce.help",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec /usr/bin/python3 -I \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_0\" \"$PRODUCT_BUNDLE_IDENTIFIER.help\" \"$MARKETING_VERSION\" \"$CURRENT_PROJECT_VERSION\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		49A019CB2EA821E700A03362 /* Sources */ = {
@@ -558,6 +580,7 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "HDR2gainmapApp-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -608,6 +631,7 @@
 				ENABLE_RESOURCE_ACCESS_USB = NO;
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "HDR2gainmapApp-Info.plist";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

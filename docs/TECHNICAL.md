@@ -132,7 +132,8 @@ cd HDR2gainmapApp
 open HDR2gainmapApp.xcodeproj
 ```
 
-Then build and run with ⌘R. The project, targets and folders keep the app's old name, HDR2gainmapApp.
+Then build and run with ⌘R. The build also turns the [user guide](GUIDE.md) into the app's Help, with
+`Scripts/build_help_book.py`. The project, targets and folders keep the app's old name, HDR2gainmapApp.
 
 A manual GitHub Actions workflow builds the command-line tool, exports test images and validates their gain maps on
 macOS 15 (Apple Silicon and Intel), macOS 26 and macOS 27.

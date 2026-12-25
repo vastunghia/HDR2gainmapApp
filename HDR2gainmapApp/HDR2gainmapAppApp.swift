@@ -145,14 +145,14 @@ struct AppInfoCommands: Commands {
     }
 }
 
-/// Help menu ▸ links to the online README and the GitHub repository (replaces the
-/// default, empty "Controluce Help" item that shows "Help isn't available").
+/// Help menu ▸ the Help Book (built from docs/GUIDE.md by Scripts/build_help_book.py) and the GitHub repository.
 struct HelpMenuCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .help) {
             Button("Controluce Help") {
-                HelpWindowController.present()
+                NSApp.showHelp(nil)
             }
+            .keyboardShortcut("?", modifiers: .command)
             Button("GitHub Repository") {
                 NSWorkspace.shared.open(GitHubRepo.url)
             }

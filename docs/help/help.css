@@ -1,0 +1,31 @@
+/* System font and colors, so the guide follows the light and dark appearance. */
+:root {
+    color-scheme: light dark;
+    /* 5.1:1 and 5.6:1 on white. */
+    --secondary: #6e6e73;
+    --link: #0066cc;
+}
+@media (prefers-color-scheme: dark) {
+    /* 5.8:1 and 6.4:1 on #1e1e1e. */
+    :root { --secondary: #98989d; --link: #4da3ff; }
+}
+body {
+    font-family: -apple-system, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+    max-width: 42em;
+    margin: 2.5em auto 4em;
+    padding: 0 1.5em;
+}
+h1 { font-size: 1.9em; line-height: 1.2; margin-bottom: 0.4em; }
+h2 { font-size: 1.25em; margin-top: 1.8em; }
+a { color: var(--link); }
+img { max-width: 100%; height: auto; border-radius: 6px; }
+li { margin: 0.4em 0; }
+code { font-size: 0.92em; }
+pre { padding: 0.8em 1em; border-radius: 6px; overflow-x: auto; background: color-mix(in srgb, CanvasText 8%, transparent); }
+blockquote { margin: 1.5em 0; padding-left: 1em; border-left: 3px solid color-mix(in srgb, CanvasText 25%, transparent); color: var(--secondary); }
+ul.pages { padding-left: 0; list-style: none; }
+ul.pages li { margin: 0.7em 0; }
+ul.pages a { font-weight: 600; text-decoration: none; }
+ul.pages span { display: block; color: var(--secondary); }

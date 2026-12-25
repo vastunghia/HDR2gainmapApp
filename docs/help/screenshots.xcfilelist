@@ -1,0 +1,25 @@
+# Screenshots of docs/GUIDE.md: the build phase "Build Help Book" can read only the files declared here.
+$(SRCROOT)/screenshots/dark/screenshot_auto_mode.png
+$(SRCROOT)/screenshots/dark/screenshot_clipping_mask.png
+$(SRCROOT)/screenshots/dark/screenshot_EDR_readout.png
+$(SRCROOT)/screenshots/dark/screenshot_histograms.png
+$(SRCROOT)/screenshots/dark/screenshot_preview_modes.png
+$(SRCROOT)/screenshots/dark/screenshot_settings_general.png
+$(SRCROOT)/screenshots/dark/screenshot_settings.png
+$(SRCROOT)/screenshots/dark/screenshot_slider_direct.png
+$(SRCROOT)/screenshots/dark/screenshot_slider_peakmax.png
+$(SRCROOT)/screenshots/dark/screenshot_slider_percentile.png
+$(SRCROOT)/screenshots/dark/screenshot_slider_target.png
+$(SRCROOT)/screenshots/dark/screenshots_stats_panel.png
+$(SRCROOT)/screenshots/light/screenshot_auto_mode.png
+$(SRCROOT)/screenshots/light/screenshot_clipping_mask.png
+$(SRCROOT)/screenshots/light/screenshot_EDR_readout.png
+$(SRCROOT)/screenshots/light/screenshot_histograms.png
+$(SRCROOT)/screenshots/light/screenshot_preview_modes.png
+$(SRCROOT)/screenshots/light/screenshot_settings_general.png
+$(SRCROOT)/screenshots/light/screenshot_settings.png
+$(SRCROOT)/screenshots/light/screenshot_slider_direct.png
+$(SRCROOT)/screenshots/light/screenshot_slider_peakmax.png
+$(SRCROOT)/screenshots/light/screenshot_slider_percentile.png
+$(SRCROOT)/screenshots/light/screenshot_slider_target.png
+$(SRCROOT)/screenshots/light/screenshots_stats_panel.png

@@ -255,7 +255,6 @@ class MainViewModel {
     
     // Native window controllers
     private var legendWindowController: ClippingLegendWindowController?
-    private var tonemapHelpWindowController: TonemapHelpWindowController?
     
     var measuredHeadroomRaw: Float = 1.0    // Raw headroom value measured from the HDR file
     var measuredHeadroom: Float = 1.0       // Clamped convenience value (always ≥ 1.0)
@@ -392,7 +391,6 @@ class MainViewModel {
         guard let window else { return false }
         return (window.delegate as? SessionWindowGuard.Coordinator)?.viewModel === self
             || window === legendWindowController?.window
-            || window === tonemapHelpWindowController?.window
     }
     
     /// Loads all HDR PNG images from the selected folder.
@@ -1562,16 +1560,6 @@ class MainViewModel {
     
     private func hideLegendWindowNative() {
         legendWindowController?.hide()
-    }
-
-    // MARK: - Tone-Mapping Help Window
-
-    /// Opens (or re-focuses) the non-modal tone-mapping help panel.
-    func showTonemapHelp() {
-        if tonemapHelpWindowController == nil {
-            tonemapHelpWindowController = TonemapHelpWindowController()
-        }
-        tonemapHelpWindowController?.show()
     }
 
 }

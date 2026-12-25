@@ -72,7 +72,7 @@ private struct SourceHeadroomSection: View {
                 Text("Source Headroom")
                     .font(.headline)
                 Button {
-                    viewModel.showTonemapHelp()
+                    HelpBook.open(.adjustingTheSDRImage)
                 } label: {
                     Image(systemName: "questionmark.circle")
                         .frame(width: 20, height: 20)

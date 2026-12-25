@@ -5,6 +5,8 @@ rebuild the HDR version from it, so every display shows the version it can handl
 
 ## Preparing your files
 
+<!-- help: Which files Controluce opens, and how to export them from Lightroom. -->
+
 Controluce opens HDR PNG and TIFF files (`.png`, `.tif`, `.tiff`) with these characteristics:
 
 - **Transfer function**: PQ or HLG. The app reads it from the embedded color profile, whatever the
@@ -26,6 +28,8 @@ Some editors write HDR files with a generic profile name such as `Display P3`. C
 
 ## Opening a folder
 
+<!-- help: Open your images, move between them, and mark the ones that are ready. -->
+
 Controluce works on one folder at a time. Choose **File > Open Folder…** (⌘O), pick one of the last ten
 from **Open Recent**, or drop a folder on the window.
 
@@ -41,6 +45,8 @@ Control-click a thumbnail to mark, reset or export that image, run Auto on it, o
 while you keep working on another one.
 
 ## Adjusting the SDR image
+
+<!-- help: Source Headroom, its three methods, the Auto button and Target Headroom. -->
 
 The panel on the right controls how the HDR image becomes SDR. The main control is **Source Headroom**, the
 brightness level that becomes white in the SDR image. Anything brighter clips.
@@ -88,7 +94,7 @@ peak brightness measured in the image.
 <picture><source media="(prefers-color-scheme: dark)" srcset="../screenshots/dark/screenshot_auto_mode.png"><img alt="The Auto button and its menu" src="../screenshots/light/screenshot_auto_mode.png"></picture>
 
 **Auto** (⌘U) finds the lowest Source Headroom, and so the brightest SDR image, that keeps clipping within the
-*Auto clipping limit* chosen in Settings (1% by default). The limit applies to each color channel separately,
+*Auto clipping limit* chosen in [Settings](#settings) (1% by default). The limit applies to each color channel separately,
 because a single clipped channel can tint the highlights.
 
 The result goes into the method you are using, so you can adjust it from there. To run Auto on the whole
@@ -110,6 +116,8 @@ why the section starts closed.
 > on another Mac or before a system update, check the preview before exporting.
 
 ## Checking the result
+
+<!-- help: The five views, HDR on your display, comparing, zooming, histograms and clipping. -->
 
 ### The five views
 
@@ -156,7 +164,7 @@ views, to go back to a single view.
 ### Zooming
 
 Click the image to zoom in on that point and click again to fit it in the window. Drag to move around. From the
-keyboard, use **Zoom In** (⌘+) and **Zoom to Fit** (⌘0). You choose the zoom level in Settings.
+keyboard, use **Zoom In** (⌘+) and **Zoom to Fit** (⌘0). You choose the zoom level in [Settings](#settings).
 
 The app remembers the view, zoom and position of each image until you quit or open another folder.
 
@@ -186,12 +194,14 @@ stays open and follows your changes.
 
 ## Exporting
 
+<!-- help: One image, the marked ones or the whole folder. -->
+
 **Export** in the toolbar (⌘E) exports the current image. The arrow next to it opens a menu with the other
 choices:
 
 - **Export Marked Images** exports the images you marked as ready.
 - **Export All Images** (⇧⌘E) exports the whole folder.
-- **Export Settings** opens the options described below.
+- **Export Settings** opens the options described in [Settings](#settings).
 
 When you export several images, you choose a folder and, if you like, a suffix for the file names: with `web`,
 `photo.png` becomes `photo_web.heic`. For a single image you can edit the name directly. The app remembers the suffix for that folder. If two images would get the same
@@ -205,6 +215,8 @@ files in the Finder.
 The date, camera, lens and location data of the original (Exif, TIFF and GPS) are copied to the HEIC.
 
 ## Saving your parameters
+
+<!-- help: What the app saves by itself, and how to take your work to another Mac. -->
 
 The app saves every change by itself: the parameters, the marks and the export suffix. When you open the same
 folder again, you find everything as you left it. The data stays in the app's own storage, not in your image
@@ -222,6 +234,8 @@ that contains it, or in one inside it, you can move everything together and the 
 folder, and applies the parameters. If some images are missing, the app lists them and applies the rest.
 
 ## Settings
+
+<!-- help: What each option in the Settings window does. -->
 
 Open **Controluce > Settings…** (⌘,). Each pane has its own **Restore Defaults** button.
 
@@ -251,6 +265,8 @@ Open **Controluce > Settings…** (⌘,). Each pane has its own **Restore Defaul
 
 ## Checking an exported file
 
+<!-- help: See whether the HDR version is there, on your devices and in Adobe's demo app. -->
+
 - **In Photos**: import the file on a Mac with an HDR display, such as a MacBook Pro with an XDR display. The
   highlights should look brighter than the white of the window.
 - **On an iPhone or iPad**: add the file to iCloud Photos and open it there once it has synced.
@@ -258,6 +274,8 @@ Open **Controluce > Settings…** (⌘,). Each pane has its own **Restore Defaul
   as an "SDR photo with a Gain Map". Press ⌘I to see "Gain Map Type: ISO 21496-1".
 
 ## More information
+
+<!-- help: index -->
 
 The [technical notes](https://github.com/vastunghia/HDR2gainmapApp/blob/main/docs/TECHNICAL.md) describe the
 conversion, the output format and the command-line tool. To report a problem or ask a question, open an
