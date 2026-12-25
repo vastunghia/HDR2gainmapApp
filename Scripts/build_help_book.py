@@ -1,7 +1,10 @@
 #!/usr/bin/python3
 """Builds the app's Apple Help Book from docs/GUIDE.md. Run by the "Build Help Book" phase of the app target.
 
-    build_help_book.py <GUIDE.md> <output.help> <book id> <version> <build>
+    build_help_book.py <GUIDE.md> <output.help> <book id> <version> <build> <work folder>
+
+The book is made in the work folder and then moved to its place in one step: Xcode's script sandbox lets a phase write
+its declared output, but nothing inside it. The two must be on the same volume.
 
 Each "## " section of the guide becomes a page, and the introduction becomes the index page. The line after a "## "
 heading holds the description of the page (index page and search results), in a comment that GitHub does not show:
@@ -142,16 +145,18 @@ class Book:
 
 
 def main():
-    if len(sys.argv) != 6:
+    if len(sys.argv) != 7:
         sys.exit(__doc__)
-    guide, output, book_id, version, build = sys.argv[1:]
+    guide, destination, book_id, version, build, work = sys.argv[1:]
     title = "Controluce Help"
     with open(guide, encoding="utf-8") as f:
         intro, *sections = re.split(r"^## ", f.read(), flags=re.M)
 
-    if os.path.basename(output) != "Controluce.help":
-        fail(f"unexpected output {output}")
-    shutil.rmtree(output, ignore_errors=True)
+    if os.path.basename(destination) != "Controluce.help":
+        fail(f"unexpected output {destination}")
+    work = os.path.join(work, "HelpBook")
+    shutil.rmtree(work, ignore_errors=True)
+    output = os.path.join(work, "Controluce.help")
     book = Book(guide, output)
     os.makedirs(book.pages_folder)
     shutil.copyfile(os.path.join(book.folder, "help/help.css"), os.path.join(book.pages_folder, "help.css"))
@@ -205,6 +210,11 @@ def main():
         }, f)
     subprocess.run(["/usr/bin/hiutil", "-I", "corespotlight", "-Caf", os.path.join(book.pages_folder, index),
                     "-s", "en", "-l", "en", book.pages_folder], check=True)
+
+    if os.path.lexists(destination):
+        os.rename(destination, os.path.join(work, "previous.help"))
+    os.rename(output, destination)
+    shutil.rmtree(work)
     print(f"help book: {len(pages) + 1} pages")
 
 

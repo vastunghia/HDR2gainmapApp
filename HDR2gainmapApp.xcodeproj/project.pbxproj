@@ -382,7 +382,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "exec /usr/bin/python3 -I \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_0\" \"$PRODUCT_BUNDLE_IDENTIFIER.help\" \"$MARKETING_VERSION\" \"$CURRENT_PROJECT_VERSION\"\n";
+			shellScript = "exec /usr/bin/python3 -I \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_0\" \"$PRODUCT_BUNDLE_IDENTIFIER.help\" \"$MARKETING_VERSION\" \"$CURRENT_PROJECT_VERSION\" \"$TARGET_TEMP_DIR\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
