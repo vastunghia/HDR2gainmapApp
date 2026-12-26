@@ -4,7 +4,7 @@
 
 <h1 align="center">Controluce</h1>
 
-<p align="center"><b>An HDR gain mapper</b></p>
+<p align="center"><b>An HDR gain mapper</b><br>Formerly <b>HDR2gainmapApp</b></p>
 
 <p align="center">
   Turn HDR photos into HEIC files that show HDR on capable displays and an SDR version you control everywhere else.
@@ -34,9 +34,9 @@ Photo editors such as Lightroom can export HDR images, but a plain HDR file leav
 whatever software opens it. A file with a *gain map* carries both: an SDR image, plus the data needed to
 rebuild the HDR one from it. Each display gets the version it can show.
 
-Controluce (formerly *HDR2gainmap App*) reads HDR PNG and TIFF files and writes HEIC files with an
-ISO 21496-1 gain map. You decide how the HDR image is tone-mapped to SDR, and you see the result before
-exporting. The files keep their gain map when synced through iCloud Photos.
+Controluce reads HDR PNG and TIFF files and writes HEIC files with an ISO 21496-1 gain map. You decide how the
+HDR image is tone-mapped to SDR, and you see the result before exporting. The files keep their gain map when
+synced through iCloud Photos.
 
 A typical workflow: shoot RAW, edit in HDR, export an HDR PNG or TIFF, convert it with Controluce, and add
 the HEIC to your photo library.
@@ -68,6 +68,9 @@ You need macOS 15 (Sequoia) or later, on Apple Silicon or Intel.
 
 You do this once for each version you download. If **Open Anyway** is not there, try to open the app again:
 the button goes away about an hour after the last attempt.
+
+**If you have HDR2gainmapApp**, Controluce is its new version. Your settings and saved parameters carry over,
+but the old app stays in Applications under its own name: delete it yourself.
 
 **Why macOS blocks it.** Controluce is signed, but not notarized: Apple has not scanned it for malware, because
 that takes a paid developer membership. macOS therefore asks you whether you trust it. All the code is in this

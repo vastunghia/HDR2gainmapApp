@@ -47,6 +47,7 @@ p { margin: 0 0 14px; }
 
 .hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; }
 .hero .subtitle { font-size: 1.25rem; color: var(--muted); margin: -8px 0 0; }
+.hero .formerly { color: var(--muted); margin: -8px 0 0; }
 .hero .line { font-size: clamp(1.1rem, 2.4vw, 1.25rem); max-width: 34em; margin: 0; text-wrap: balance; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 6px; }
 .button {
