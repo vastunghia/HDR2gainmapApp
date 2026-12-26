@@ -1,4 +1,4 @@
 Taken by Scripts/make_screenshots.swift
-Controluce 2.3.0 (v2.3.0-38-g8a25d29-dirty)
+Controluce 3.0.0 (v2.3.0-46-g8f9215c)
 macOS Version 27.2.1 (Build 26B131)
 Display: DELL S2722QC, scale 2, HDR headroom up to 1.0
