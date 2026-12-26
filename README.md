@@ -63,8 +63,8 @@ You need macOS 15 (Sequoia) or later, on Apple Silicon or Intel.
 2. Open Controluce. macOS says *"Controluce" Not Opened*: click **Done**, not **Move to Trash**.
 3. Open **System Settings > Privacy & Security** and scroll down to *Security*. Next to *"Controluce" was
    blocked to protect your Mac*, click **Open Anyway**.
-4. Click **Open Anyway** again in the window that appears, and confirm with an administrator's password or
-   Touch ID.
+4. In the window that appears, click **Open Anyway** again, not **Move to Trash**, and confirm with an
+   administrator's password or Touch ID.
 
 You do this once for each version you download. If **Open Anyway** is not there, try to open the app again:
 the button goes away about an hour after the last attempt.
